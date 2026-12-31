@@ -1,13 +1,14 @@
-import { act, ui, esc, pick, rnd, shuffle, range, zero, top, after, finish, norm, near, text, NOT } from '../util.js?v=20261231171622';
-import { buildCards, mix, DEF_CARDS } from '../data/cards.js?v=20261231171622';
-import { QUIZ, NUNCA, PROVAVEL, VERDADE, DESAFIO } from '../data/textos.js?v=20261231171622';
-import { form } from './desenho.js?v=20261231171622';
+import { act, ui, esc, pick, rnd, shuffle, range, zero, top, after, finish, norm, near, text, NOT } from '../util.js?v=20261231172553';
+import { buildCards, mix, DEF_CARDS } from '../data/cards.js?v=20261231172553';
+import { QUIZ, NUNCA, PROVAVEL, VERDADE, DESAFIO } from '../data/textos.js?v=20261231172553';
+import { form } from './desenho.js?v=20261231172553';
 const lines = s => String(s || '').split('\n').map(x => text(x, 140)).filter(Boolean);
 const NEXT = '<b>Próxima</b>';
 
 // ── Quem sou eu? ──
 const quem = {
-  id: 'quemsou', name: 'Quem Sou Eu?', emoji: '🤔', cat: 'Festa', min: 2, max: 12, desc: 'Todos veem a sua carta, menos você.', rules: 'Cada um tem uma carta na testa. Na sua vez, faça uma pergunta de sim ou não (escrita ou falada) e os outros respondem. Resposta “sim”: pergunte de novo. “Não”: passa a vez. Quando souber, chute! Quem descobrir primeiro vence. Coloque as fotos da família para ficar ótimo.',
+  id: 'quemsou',
+  drop(s, pid, ctx) { s.out = s.out.filter(p => p !== pid); s.q = null; s.ans = {}; const o = s.order.filter(p => !s.out.includes(p)); if (o.length < 2 && s.out.length) return finish(s, [s.out[0]], `${ctx.name(s.out[0])} descobriu primeiro`); if (s.out.includes(s.turn)) quem.nx(s); }, name: 'Quem Sou Eu?', emoji: '🤔', cat: 'Festa', min: 2, max: 12, desc: 'Todos veem a sua carta, menos você.', rules: 'Cada um tem uma carta na testa. Na sua vez, faça uma pergunta de sim ou não (escrita ou falada) e os outros respondem. Resposta “sim”: pergunte de novo. “Não”: passa a vez. Quando souber, chute! Quem descobrir primeiro vence. Coloque as fotos da família para ficar ótimo.',
   options: [{ k: 'cards', label: 'Personagens', type: 'cards', def: { ...DEF_CARDS, cats: ['famosos', 'personagens', 'animais'] } }],
   setup(ctx) { const order = shuffle(ctx.players), d = mix(buildCards(ctx.opts.cards, ctx.photos, order.length)); return { order, turn: order[0], card: Object.fromEntries(order.map((p, i) => [p, d[i]])), out: [], q: null, ans: {}, log: [] }; },
   nx(s) { const o = s.order.filter(p => !s.out.includes(p)); let t = s.turn; do t = after(s, t); while (!o.includes(t)); s.turn = t; s.q = null; s.ans = {}; },
@@ -56,7 +57,8 @@ const caraacara = {
 
 // ── Quiz ──
 const quiz = {
-  id: 'quiz', name: 'Quiz Relâmpago', emoji: '⚡', cat: 'Festa', min: 1, max: 24, desc: 'Conhecimentos gerais contra o relógio.', rules: 'Todos respondem ao mesmo tempo. Quanto mais rápido acertar, mais pontos. Dá para incluir perguntas sobre a família.',
+  id: 'quiz',
+  drop(s, pid, ctx) { delete s.ans[pid]; if (!s.show && s.order.every(p => s.ans[p])) quiz.rev(s, ctx); }, name: 'Quiz Relâmpago', emoji: '⚡', cat: 'Festa', min: 1, max: 24, desc: 'Conhecimentos gerais contra o relógio.', rules: 'Todos respondem ao mesmo tempo. Quanto mais rápido acertar, mais pontos. Dá para incluir perguntas sobre a família.',
   options: [{ k: 'n', label: 'Perguntas', type: 'select', ch: [[5, '5'], [10, '10'], [20, '20']], def: 10 }, { k: 'time', label: 'Tempo', type: 'select', ch: [[10, '10 s'], [15, '15 s'], [25, '25 s']], def: 15 }, { k: 'own', label: 'Suas perguntas (uma por linha: pergunta | certa | errada | errada | errada)', type: 'text', def: '' }],
   setup(ctx) { const own = lines(ctx.opts.own).map(l => l.split('|').map(x => x.trim()).filter(Boolean)).filter(x => x.length >= 3).map(([q, ...a]) => ({ q, a: a.slice(0, 4) })), s = { order: [...ctx.players], score: zero(ctx.players), n: 0, qs: shuffle([...own, ...shuffle(QUIZ).slice(0, Math.max(0, ctx.opts.n - own.length))]).slice(0, +ctx.opts.n) }; quiz.go(s, ctx); return s; },
   join(s, pid) { s.order.push(pid); s.score[pid] = 0; },
@@ -71,7 +73,8 @@ const quiz = {
 
 // ── Eu nunca ──
 const nunca = {
-  id: 'eununca', name: 'Eu Nunca', emoji: '🙊', cat: 'Festa', min: 2, max: 24, desc: 'Confissões leves em família.', rules: 'Aparece uma frase “Eu nunca…”. Cada um responde em segredo se já fez. Quando todos respondem, aparece quem já fez, e quem fez marca um ponto de experiência. Sem vencedores: é para rir.',
+  id: 'eununca',
+  drop(s, pid) { delete s.ans[pid]; if (!s.show && s.order.every(p => p in s.ans)) { s.show = true; for (const p in s.ans) if (s.ans[p]) s.score[p]++; } }, name: 'Eu Nunca', emoji: '🙊', cat: 'Festa', min: 2, max: 24, desc: 'Confissões leves em família.', rules: 'Aparece uma frase “Eu nunca…”. Cada um responde em segredo se já fez. Quando todos respondem, aparece quem já fez, e quem fez marca um ponto de experiência. Sem vencedores: é para rir.',
   options: [{ k: 'n', label: 'Frases', type: 'select', ch: [[10, '10'], [15, '15'], [25, '25']], def: 10 }, { k: 'own', label: 'Suas frases (uma por linha, sem o “Eu nunca”)', type: 'text', def: '' }],
   setup: ctx => ({ order: [...ctx.players], score: zero(ctx.players), n: 0, fr: shuffle([...lines(ctx.opts.own), ...shuffle(NUNCA).slice(0, Math.max(0, ctx.opts.n - lines(ctx.opts.own).length))]).slice(0, +ctx.opts.n), ans: {}, show: false }),
   join(s, pid) { s.order.push(pid); s.score[pid] = 0; },
@@ -83,7 +86,8 @@ const nunca = {
 
 // ── Quem é mais provável ──
 const provavel = {
-  id: 'provavel', name: 'Quem É Mais Provável?', emoji: '👉', cat: 'Festa', min: 3, max: 24, desc: 'A turma vota em quem combina com a frase.', rules: 'Leia a frase e vote na pessoa mais provável. Quem recebe mais votos leva a fama (e um ponto).',
+  id: 'provavel',
+  drop(s, pid) { for (const p in s.ans) if (p === pid || s.ans[p] === pid) delete s.ans[p]; }, name: 'Quem É Mais Provável?', emoji: '👉', cat: 'Festa', min: 3, max: 24, desc: 'A turma vota em quem combina com a frase.', rules: 'Leia a frase e vote na pessoa mais provável. Quem recebe mais votos leva a fama (e um ponto).',
   options: [{ k: 'n', label: 'Frases', type: 'select', ch: [[8, '8'], [12, '12'], [20, '20']], def: 8 }, { k: 'own', label: 'Suas frases (uma por linha)', type: 'text', def: '' }],
   setup: ctx => ({ order: [...ctx.players], score: zero(ctx.players), n: 0, fr: shuffle([...lines(ctx.opts.own), ...shuffle(PROVAVEL).slice(0, Math.max(0, ctx.opts.n - lines(ctx.opts.own).length))]).slice(0, +ctx.opts.n), ans: {}, show: false }),
   join(s, pid) { s.order.push(pid); s.score[pid] = 0; },
@@ -95,7 +99,8 @@ const provavel = {
 
 // ── Verdade ou Desafio ──
 const verdade = {
-  id: 'verdade', name: 'Verdade ou Desafio', emoji: '🍾', cat: 'Festa', min: 2, max: 24, desc: 'A garrafa gira e escolhe a vítima.', rules: 'A garrafa escolhe alguém, que decide: verdade ou desafio. Cumpriu, ganha ponto. Fugiu, não ganha.',
+  id: 'verdade',
+  drop(s, pid, ctx, was) { if (was) verdade.spin(s); }, name: 'Verdade ou Desafio', emoji: '🍾', cat: 'Festa', min: 2, max: 24, desc: 'A garrafa gira e escolhe a vítima.', rules: 'A garrafa escolhe alguém, que decide: verdade ou desafio. Cumpriu, ganha ponto. Fugiu, não ganha.',
   options: [{ k: 'n', label: 'Rodadas', type: 'select', ch: [[10, '10'], [20, '20'], [40, '40']], def: 20 }, { k: 'v', label: 'Suas verdades (uma por linha)', type: 'text', def: '' }, { k: 'd', label: 'Seus desafios (um por linha)', type: 'text', def: '' }],
   setup(ctx) { const s = { order: [...ctx.players], score: zero(ctx.players), n: 0, total: +ctx.opts.n, V: [...shuffle(VERDADE), ...shuffle(lines(ctx.opts.v))], D: [...shuffle(DESAFIO), ...shuffle(lines(ctx.opts.d))] }; verdade.spin(s); return s; },
   join(s, pid) { s.order.push(pid); s.score[pid] = 0; },
@@ -124,7 +129,8 @@ const bingo = {
 const sum = d => d.reduce((a, b) => a + b, 0), cts = d => { const c = Array(7).fill(0); d.forEach(x => c[x]++); return c; }, seq = d => { const u = new Set(d); let b = 0, r = 0; for (let i = 1; i < 7; i++) { r = u.has(i) ? r + 1 : 0; b = Math.max(b, r); } return b; };
 const CATS = [...['Um', 'Dois', 'Três', 'Quatro', 'Cinco', 'Seis'].map((n, i) => [n, d => d.filter(x => x === i + 1).length * (i + 1)]), ['Trinca', d => Math.max(...cts(d)) >= 3 ? sum(d) : 0], ['Quadra', d => Math.max(...cts(d)) >= 4 ? sum(d) : 0], ['Full (3+2)', d => { const c = cts(d); return c.includes(3) && c.includes(2) ? 25 : 0; }], ['Sequência de 4', d => seq(d) >= 4 ? 30 : 0], ['Sequência de 5', d => seq(d) >= 5 ? 40 : 0], ['General (5 iguais)', d => Math.max(...cts(d)) === 5 ? 50 : 0], ['Livre', sum]];
 const general = {
-  id: 'general', name: 'General (Yam)', emoji: '🎯', cat: 'Rapidinhos', min: 1, max: 8, desc: 'Cinco dados, três lances, treze combinações.', rules: 'Role os cinco dados até três vezes, segurando os que quiser (toque neles). Depois escolha onde marcar. Cada linha só pode ser usada uma vez. Somando 63 ou mais de Um a Seis, ganha 35 de bônus.',
+  id: 'general',
+  drop(s, pid, ctx, was) { if (was) s.r = 0; if (s.order.every(p => Object.keys(s.sh[p]).length === CATS.length)) finish(s, top(s.score)); }, name: 'General (Yam)', emoji: '🎯', cat: 'Rapidinhos', min: 1, max: 8, desc: 'Cinco dados, três lances, treze combinações.', rules: 'Role os cinco dados até três vezes, segurando os que quiser (toque neles). Depois escolha onde marcar. Cada linha só pode ser usada uma vez. Somando 63 ou mais de Um a Seis, ganha 35 de bônus.',
   setup(ctx) { const order = shuffle(ctx.players); return { order, turn: order[0], d: [1, 2, 3, 4, 5], r: 0, cnt: 0, sh: Object.fromEntries(order.map(p => [p, {}])), score: zero(order) }; },
   tot: h => { const u = range(6).reduce((n, i) => n + (h[i] || 0), 0); return Object.values(h).reduce((a, b) => a + b, 0) + (u >= 63 ? 35 : 0); },
   action(s, pid, a) { if (s.turn !== pid) return NOT; if (a.t === 'roll') { if (s.r >= 3) return 'Escolha onde marcar'; const k = s.r ? a.keep || [] : []; s.d = s.d.map((x, i) => k.includes(i) ? x : 1 + rnd(6)); s.r++; s.cnt++; return; } if (!s.r) return 'Role os dados primeiro'; if (!(a.c in CATS) || a.c in s.sh[pid]) return 'Linha já usada'; s.sh[pid][a.c] = CATS[a.c][1](s.d); s.score[pid] = general.tot(s.sh[pid]); s.r = 0; s.turn = after(s, pid); if (s.order.every(p => Object.keys(s.sh[p]).length === CATS.length)) finish(s, top(s.score)); },
@@ -140,7 +146,8 @@ const general = {
 // ── Pedra, papel e tesoura ──
 const G = ['✊', '✋', '✌️'], GN = ['Pedra', 'Papel', 'Tesoura'];
 const ppt = {
-  id: 'ppt', name: 'Pedra, Papel e Tesoura', emoji: '✌️', cat: 'Rapidinhos', min: 2, max: 24, desc: 'Todos ao mesmo tempo, até sobrar um.', rules: 'Todos escolhem juntos. Se saírem só dois tipos, quem perdeu é eliminado; se sair tudo igual ou os três, joga de novo. O último em pé marca ponto. Quem fizer os pontos combinados vence.',
+  id: 'ppt',
+  drop(s, pid, ctx) { delete s.ch[pid]; s.live = s.live.filter(p => p !== pid); if (s.nx) s.nx = s.nx.filter(p => p !== pid); if (!s.live.length || s.show && !s.nx.length) { s.live = [...s.order]; s.show = null; s.ch = {}; } else if (!s.show && s.live.every(p => p in s.ch)) ppt.res(s, ctx); }, name: 'Pedra, Papel e Tesoura', emoji: '✌️', cat: 'Rapidinhos', min: 2, max: 24, desc: 'Todos ao mesmo tempo, até sobrar um.', rules: 'Todos escolhem juntos. Se saírem só dois tipos, quem perdeu é eliminado; se sair tudo igual ou os três, joga de novo. O último em pé marca ponto. Quem fizer os pontos combinados vence.',
   options: [{ k: 'n', label: 'Pontos para vencer', type: 'select', ch: [[1, '1'], [2, '2'], [3, '3'], [5, '5']], def: 3 }],
   setup: ctx => ({ order: [...ctx.players], score: zero(ctx.players), n: +ctx.opts.n, live: [...ctx.players], ch: {}, show: null }),
   res(s, ctx) { const k = new Set(Object.values(s.ch)); s.wait = ctx.now + 3000; s.show = { ...s.ch }; if (k.size !== 2) { s.msg = 'Empate! De novo'; s.nx = s.live; } else { const [a, b] = [...k], w = (a - b + 3) % 3 === 1 ? a : b; s.nx = s.live.filter(p => s.ch[p] === w); s.msg = `${G[w]} ${GN[w]} vence!`; } if (s.nx.length === 1) { s.score[s.nx[0]]++; s.msg += ` Ponto de ${ctx.name(s.nx[0])}`; } },

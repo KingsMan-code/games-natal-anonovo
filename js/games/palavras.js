@@ -1,13 +1,14 @@
-import { act, ui, esc, pick, rnd, shuffle, range, zero, top, after, finish, norm, near, text, NOT } from '../util.js?v=20261231171622';
-import { buildCards, mix, DEF_CARDS } from '../data/cards.js?v=20261231171622';
-import { TERMO } from '../data/textos.js?v=20261231171622';
-import { form } from './desenho.js?v=20261231171622';
+import { act, ui, esc, pick, rnd, shuffle, range, zero, top, after, finish, norm, near, text, NOT } from '../util.js?v=20261231172553';
+import { buildCards, mix, DEF_CARDS } from '../data/cards.js?v=20261231172553';
+import { TERMO } from '../data/textos.js?v=20261231172553';
+import { form } from './desenho.js?v=20261231172553';
 const letters = w => [...w.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()];
 
 // ── Stop / Adedonha ──
 const TEMAS = ['Nome', 'Animal', 'Fruta ou comida', 'Cor', 'Objeto', 'Cidade, estado ou país', 'Profissão', 'Filme ou série', 'Marca', 'Parte do corpo', 'Cantor ou banda', 'Minha sogra é…', 'Coisa de Natal'];
 const stop = {
-  id: 'stop', name: 'Stop (Adedonha)', emoji: '✋', cat: 'Palavras', min: 2, max: 16, nobots: true, desc: 'Uma letra, várias categorias, muita pressa.', rules: 'Complete tudo com a letra sorteada e aperte STOP. Os outros têm mais 4 segundos. Depois, toque nas respostas que não valem: com metade dos votos dos outros, ela é anulada. Resposta única vale 10, repetida vale 5.',
+  id: 'stop',
+  drop(s, pid) { delete s.ans[pid]; s.rdy = s.rdy.filter(p => p !== pid); }, name: 'Stop (Adedonha)', emoji: '✋', cat: 'Palavras', min: 2, max: 16, nobots: true, desc: 'Uma letra, várias categorias, muita pressa.', rules: 'Complete tudo com a letra sorteada e aperte STOP. Os outros têm mais 4 segundos. Depois, toque nas respostas que não valem: com metade dos votos dos outros, ela é anulada. Resposta única vale 10, repetida vale 5.',
   options: [{ k: 'temas', label: 'Categorias', type: 'multi', ch: TEMAS.map(t => [t, t]), def: TEMAS.slice(0, 7) }, { k: 'rounds', label: 'Rodadas', type: 'select', ch: [[3, '3'], [5, '5'], [8, '8']], def: 5 }, { k: 'time', label: 'Tempo máximo', type: 'select', ch: [[60, '1 min'], [120, '2 min'], [180, '3 min']], def: 120 }],
   setup(ctx) { const temas = ctx.opts.temas.length ? ctx.opts.temas : TEMAS.slice(0, 5), order = shuffle(ctx.players), s = { order, temas, score: zero(order), n: 0, rounds: +ctx.opts.rounds, bag: shuffle([...'ABCDEFGIJLMNOPRSTV']) }; stop.go(s, ctx); return s; },
   go(s, ctx) { s.n++; s.l = s.bag.pop(); s.ph = 'go'; s.ans = Object.fromEntries(s.order.map(p => [p, {}])); s.veto = {}; s.rdy = []; s.msg = ''; s.deadline = ctx.now + ctx.opts.time * 1000; },
@@ -74,7 +75,7 @@ const termo = {
 
 // ── Código Secreto ──
 const codigo = {
-  id: 'codigo', name: 'Código Secreto', emoji: '🕵️', cat: 'Palavras', min: 4, max: 16, nobots: true, desc: 'Dois times, uma dica por vez.', rules: 'Cada time tem um mestre que vê as cores. Ele dá uma dica de uma palavra e um número. O time toca nas cartas que combinam. Cor errada passa a vez; a carta preta 💀 perde o jogo na hora. Ganha o time que achar todas as suas cartas.',
+  id: 'codigo', whole: true, name: 'Código Secreto', emoji: '🕵️', cat: 'Palavras', min: 4, max: 16, nobots: true, desc: 'Dois times, uma dica por vez.', rules: 'Cada time tem um mestre que vê as cores. Ele dá uma dica de uma palavra e um número. O time toca nas cartas que combinam. Cor errada passa a vez; a carta preta 💀 perde o jogo na hora. Ganha o time que achar todas as suas cartas.',
   options: [{ k: 'cards', label: 'Cartas', type: 'cards', def: { ...DEF_CARDS, cats: ['animais', 'objetos', 'comidas', 'lugares', 'pessoas', 'brasil'] } }],
   setup(ctx) { const order = shuffle(ctx.players), t0 = rnd(2), cols = shuffle([...Array(9).fill(t0), ...Array(8).fill(1 - t0), ...Array(7).fill(2), 3]); return { order, team: Object.fromEntries(order.map((p, i) => [p, i % 2])), boss: [order[0], order[1]], cards: mix(buildCards(ctx.opts.cards, ctx.photos, 25)).slice(0, 25), cols, up: {}, t: t0, clue: null, log: [] }; },
   left: (s, t) => s.cols.filter((c, i) => c === t && !s.up[i]).length,
@@ -96,7 +97,8 @@ const codigo = {
 
 // ── Impostor ──
 const impostor = {
-  id: 'impostor', name: 'Impostor', emoji: '🥸', cat: 'Festa', min: 3, max: 16, desc: 'Todos sabem a palavra, menos um.', rules: 'Todos veem a mesma carta, menos o impostor. Cada um dá uma dica curta. Depois todos votam em quem é o impostor. Se ele for pego, ainda pode chutar a palavra para se salvar.',
+  id: 'impostor',
+  drop(s, pid, ctx) { if (pid === s.imp) return finish(s, [], `${ctx.name(pid)} era o impostor e saiu`); if (s.ph === 'clue') { s.total = s.order.length * ctx.opts.laps + s.clues.filter(c => c[0] === pid).length; if (s.clues.length >= s.total) { s.ph = 'vote'; s.turn = null; } } else s.votes = {}; }, name: 'Impostor', emoji: '🥸', cat: 'Festa', min: 3, max: 16, desc: 'Todos sabem a palavra, menos um.', rules: 'Todos veem a mesma carta, menos o impostor. Cada um dá uma dica curta. Depois todos votam em quem é o impostor. Se ele for pego, ainda pode chutar a palavra para se salvar.',
   options: [{ k: 'laps', label: 'Voltas de dicas', type: 'select', ch: [[1, '1'], [2, '2']], def: 2 }, { k: 'cards', label: 'Cartas', type: 'cards', def: DEF_CARDS }],
   setup(ctx) { const order = shuffle(ctx.players); return { order, imp: pick(order), card: mix(buildCards(ctx.opts.cards, ctx.photos, 1))[0], turn: order[0], clues: [], total: order.length * +ctx.opts.laps, votes: {}, ph: 'clue' }; },
   action(s, pid, a, ctx) {

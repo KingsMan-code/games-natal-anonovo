@@ -22,6 +22,14 @@ export function award(s, ids) {
   rest.forEach((p, i) => { if (i && (sc[p] || 0) !== (sc[rest[i - 1]] || 0)) place = win.length + i; r[p] = win.length && sc[p] > 0 && place < 3 ? [10, 6, 4][place] : 1; }); return r;
 }
 export function ranking(hist, players) {
-  return players.filter(p => !p.bot).map(p => { const g = {}; let pts = 0, wins = 0, n = 0; for (const h of hist) if (p.id in h.pts) { const x = h.pts[p.id], first = x > 0 && x === Math.max(...Object.values(h.pts)) && !h.nowin, e = g[h.name] ||= { name: h.name, pts: 0, wins: 0 }; pts += x; n++; e.pts += x; if (first) { wins++; e.wins++; } } return { ...p, pts, wins, n, best: Object.values(g).sort((a, b) => b.wins - a.wins || b.pts - a.pts)[0] }; }).sort((a, b) => b.pts - a.pts || b.wins - a.wins);
+  return players.filter(p => !p.bot && (!p.left || hist.some(h => p.id in h.pts))).map(p => { const g = {}; let pts = 0, wins = 0, n = 0; for (const h of hist) if (p.id in h.pts) { const x = h.pts[p.id], first = x > 0 && x === Math.max(...Object.values(h.pts)) && !h.nowin, e = g[h.name] ||= { name: h.name, pts: 0, wins: 0 }; pts += x; n++; e.pts += x; if (first) { wins++; e.wins++; } } return { ...p, pts, wins, n, best: Object.values(g).sort((a, b) => b.wins - a.wins || b.pts - a.pts)[0] }; }).sort((a, b) => b.pts - a.pts || b.wins - a.wins);
+}
+// tira da partida quem caiu ou saiu; se não sobrar gente suficiente, a partida acaba
+export function dropFrom(g, s, pid, ctx) {
+  if (!s || s.over || !s.order?.includes(pid)) return; const nm = ctx.name(pid), was = s.turn === pid;
+  if (g.whole || s.order.length - 1 < Math.max(1, g.min)) return finish(s, [], `${nm} saiu da partida`);
+  if (g.keep) g.drop(s, pid, ctx, was);
+  else { if (was) s.turn = after(s, pid); s.order = s.order.filter(p => p !== pid); if (s.score) delete s.score[pid]; g.drop?.(s, pid, ctx, was); }
+  if (!s.over) s.msg = `${nm} saiu da partida`;
 }
 export const NOT = 'Não é a sua vez';

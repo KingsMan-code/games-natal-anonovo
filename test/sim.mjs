@@ -1,7 +1,7 @@
 // Joga todos os jogos com robôs, várias vezes, conferindo que terminam, não vazam erro e desenham a tela.
 // npm test
 import { LIST } from '../js/games/index.js';
-import { defaults, esc, norm, award, ranking } from '../js/util.js';
+import { defaults, esc, norm, award, ranking, dropFrom } from '../js/util.js';
 import { damaMoves } from '../js/games/tabuleiro.js';
 import { mark } from '../js/games/palavras.js';
 import { handWin } from '../js/games/cartas.js';
@@ -17,23 +17,24 @@ assert.deepEqual(award({ over: { win: ['a', 'b'] } }, ['a', 'b', 'c']), { a: 10,
 { // Ludo: ninguém sai da base sem 6, e o dado é justo
   const g = LIST.find(x => x.id === 'ludo'), c = Array(7).fill(0); let same = 0, tot = 0, prev;
   for (let k = 0; k < 3000; k++) { const ctx = { now: 0, players: ['p1', 'p2', 'p3', 'p4'], opts: { n: 2 }, name: x => x }, s = g.setup(ctx); assert(Object.values(s.pc).flat().every(x => x === -1)); for (let i = 0; i < 4; i++) { const p = s.turn, out = s.pc[p][0] >= 0; g.action(s, p, { t: 'roll' }, ctx); c[s.die]++; if (prev) { tot++; same += prev === s.die; } prev = s.die; if (!out) assert.equal(s.rolled || false, s.die === 6); if (s.rolled && !out) { g.action(s, p, { k: 0 }, ctx); assert.equal(s.pc[p][0], 0); assert.equal(s.turn, p); } else if (s.rolled) g.action(s, p, { k: 0 }, ctx); } }
-  if (!process.argv[2] || process.argv[2] === 'ludo') console.log('dado do Ludo, vezes de 1 a 6:', c.slice(1).join(' '), '| repetiu o anterior:', (same / tot * 100).toFixed(1) + '%'); assert(c.slice(1).every(n => Math.abs(n - 2000) < 220));
+  if (!process.argv[2] || process.argv[2] === 'ludo' ) console.log('dado do Ludo, vezes de 1 a 6:', c.slice(1).join(' '), '| repetiu o anterior:', (same / tot * 100).toFixed(1) + '%'); assert(c.slice(1).every(n => Math.abs(n - 2000) < 220));
 }
 const api = (v, me, host) => ({ me, host, L: {}, name: p => 'N' + p, av: () => '', pic: c => esc(c.w), act() {}, toast() {}, vs: () => '', legend: () => '', quit: () => '', die: () => '', pad: () => '', still: () => '' });
-const only = process.argv[2]; let bad = 0; console.log(LIST.length, 'jogos;', new Set(LIST.map(g => g.id)).size, 'ids');
+const only = process.argv[2] === 'queda' ? 0 : process.argv[2]; let bad = 0; console.log(LIST.length, 'jogos;', new Set(LIST.map(g => g.id)).size, 'ids');
 for (const g of LIST) {
   if (only && g.id !== only) continue; const t0 = Date.now(); let ends = 0, steps = 0, errs = {}; const N = g.id === 'xadrez' ? 1 : 8;
   for (let k = 0; k < N; k++) {
-    const n = g.id === 'truco' ? [2, 4][k % 2] : Math.min(g.max, g.min + k % 5), players = Array.from({ length: n }, (_, i) => 'p' + (i + 1)), opts = defaults(g); if (g.id === 'imagem' || g.id === 'mimica') { if (k % 2 && g.id === 'imagem') opts.mode = 'mix'; if (n >= 4) opts.teams = 2; }
+    const n = g.id === 'truco' ? [2, 4][k % 2] : Math.min(g.max, g.min + k % 5 + (process.argv.includes('queda') ? 1 : 0)), players = Array.from({ length: n }, (_, i) => 'p' + (i + 1)), opts = defaults(g); if (g.id === 'imagem' || g.id === 'mimica') { if (k % 2 && g.id === 'imagem') opts.mode = 'mix'; if (n >= 4) opts.teams = 2; }
     const ctx = { now: 1e12, players, opts, photos: k % 2 ? [{ id: 'f1', name: 'Tia <b>Maria' }] : [], host: 'p1', name: p => 'N' + p };
     let s = g.setup(ctx); assert(typeof s === 'object', g.id + ': ' + s); const lim = g.id === 'xadrez' ? 60 : 6000;
     for (let i = 0; i < lim && !s.over; i++) {
+      if (process.argv.includes('queda') && i === 3 + k * 2) { const at = s.turn || s.drawer, q = s.order.filter(x => x !== 'p1'), p = !(k % 3) && q.includes(at) ? at : q[k % q.length]; /* p1 é o anfitrião: a sala vive no aparelho dele */ dropFrom(g, s, p, ctx); players.splice(players.indexOf(p), 1); if (s.over) break; }
       ctx.now += 700; g.tick?.(s, ctx); if (s.over) break; g.inkOwner?.(s);
       for (const p of players) {
         let a = g.auto?.(s, p, ctx);
         if (!g.auto) a = human(g.id, s, p); else if (s.show && p === 'p1' && ['eununca', 'provavel'].includes(g.id)) a = { t: 'next' }; if (!a) continue; s = structuredClone(s); const e = g.action(s, p, a, ctx); steps++; if (typeof e === 'string') errs[e] = (errs[e] || 0) + 1; if (s.over) break;
       }
-      for (const p of i % 7 ? [players[i % n]] : [...players, 'espectador']) { const v = JSON.parse(JSON.stringify({ over: s.over, turn: s.turn, score: s.score, deadline: s.deadline, msg: s.msg, ...(g.view ? g.view(s, p, ctx) : s) })); const h = g.render(v, api(v, p, p === 'p1')); if (/undefined|NaN|\[object|<b>Maria/.test(h)) { console.log('  HTML suspeito', g.id, h.match(/.{60}(undefined|NaN|\[object|<b>Maria).{30}/)?.[0]); bad++; i = lim; break; } }
+      for (const p of i % 7 ? [players[i % players.length]] : [...players, 'espectador']) { const v = JSON.parse(JSON.stringify({ over: s.over, turn: s.turn, score: s.score, deadline: s.deadline, msg: s.msg, ...(g.view ? g.view(s, p, ctx) : s) })); const h = g.render(v, api(v, p, p === 'p1')); if (/undefined|NaN|\[object|<b>Maria/.test(h)) { console.log('  HTML suspeito', g.id, h.match(/.{60}(undefined|NaN|\[object|<b>Maria).{30}/)?.[0]); bad++; i = lim; break; } }
     }
     if (s.over) { ends++; const v = JSON.parse(JSON.stringify({ over: s.over, score: s.score, ...(g.view ? g.view(s, 'p1', ctx) : s) })); g.render(v, api(v, 'p1')); }
   }

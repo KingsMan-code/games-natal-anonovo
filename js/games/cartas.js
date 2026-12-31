@@ -1,5 +1,5 @@
-import { act, ui, rnd, pick, shuffle, range, zero, top, after, finish, NOT, esc } from '../util.js?v=20261231171622';
-import { buildCards, mix, DEF_CARDS } from '../data/cards.js?v=20261231171622';
+import { act, ui, rnd, pick, shuffle, range, zero, top, after, finish, NOT, esc } from '../util.js?v=20261231172553';
+import { buildCards, mix, DEF_CARDS } from '../data/cards.js?v=20261231172553';
 
 // ── Um! (estilo UNO) ── carta: cor + valor. s=pular r=inverter d=+2 w=coringa f=+4
 const COL = { r: 'Vermelho', y: 'Amarelo', g: 'Verde', b: 'Azul' }, SY = { s: '⊘', r: '⇄', d: '+2', w: '★', f: '+4' };
@@ -8,7 +8,8 @@ const unoOk = (s, c) => s.pend ? s.stack && (c[1] === 'f' || c[1] === 'd' && s.t
 const unoDraw = (s, pid, n) => { for (; n > 0; n--) { if (!s.deck.length) { s.deck = shuffle(s.pile); s.pile = []; } if (!s.deck.length) return; s.hand[pid].push(s.deck.pop()); } };
 const unoCard = (c, at = '', cls = '') => `<button class="uc u${c[0]} ${cls}" ${at} aria-label="${c[0] === 'k' ? '' : COL[c[0]] + ' '}${{ s: 'pular', r: 'inverter', d: 'mais dois', w: 'coringa', f: 'mais quatro' }[c[1]] || c[1]}"><i>${SY[c[1]] || c[1]}</i><b>${SY[c[1]] || c[1]}</b></button>`;
 const um = {
-  id: 'um', name: 'Um! (estilo UNO)', emoji: '🃏', cat: 'Cartas', min: 2, max: 10, desc: 'Combine cor ou número e grite UM!', rules: 'Jogue uma carta da mesma cor ou do mesmo número/símbolo. ⊘ pula, ⇄ inverte, +2 e +4 fazem comprar, ★ troca a cor. Antes de ficar com uma carta, aperte UM! Se esquecer, alguém pode te pegar e você compra 2.',
+  id: 'um',
+  drop(s, pid) { s.pile.push(...s.hand[pid]); delete s.hand[pid]; if (s.vuln === pid) s.vuln = null; s.drew = false; }, name: 'Um! (estilo UNO)', emoji: '🃏', cat: 'Cartas', min: 2, max: 10, desc: 'Combine cor ou número e grite UM!', rules: 'Jogue uma carta da mesma cor ou do mesmo número/símbolo. ⊘ pula, ⇄ inverte, +2 e +4 fazem comprar, ★ troca a cor. Antes de ficar com uma carta, aperte UM! Se esquecer, alguém pode te pegar e você compra 2.',
   options: [{ k: 'stack', label: 'Acumular +2 e +4', type: 'check', def: true }, { k: 'n', label: 'Cartas na mão', type: 'select', ch: [[5, '5'], [7, '7']], def: 7 }],
   setup(ctx) { const order = shuffle(ctx.players), s = { order, turn: order[0], deck: unoDeck(), pile: [], hand: {}, dir: 1, pend: 0, stack: !!ctx.opts.stack, said: {}, vuln: null, drew: false }; for (const p of order) { s.hand[p] = []; unoDraw(s, p, +ctx.opts.n); } let i = s.deck.findIndex(c => c[1] >= '0' && c[1] <= '9'); s.top = s.deck.splice(i, 1)[0]; s.col = s.top[0]; return s; },
   action(s, pid, a, ctx) {
@@ -45,7 +46,8 @@ const half = n => `<span class="hf">${range(9).map(i => `<i class="${PIP[n].incl
 const tile = ([a, b], at = '', cls = '') => `<button class="dom ${cls}" ${at} aria-label="peça ${a} ${b}">${half(a)}${half(b)}</button>`;
 const domFit = (s, t) => { if (!s.line.length) return ['r']; const l = s.line[0][0], r = s.line.at(-1)[1], o = []; if (t.includes(l)) o.push('l'); if (t.includes(r)) o.push('r'); return o; };
 const domino = {
-  id: 'domino', name: 'Dominó', emoji: '⚅', cat: 'Cartas', min: 2, max: 4, desc: 'O de sempre, com compra do monte.', rules: 'Encaixe uma peça numa das pontas. Sem jogada, compre até conseguir ou passe quando o monte acabar. Ganha quem bater. Se o jogo fechar, ganha quem tiver menos pontos na mão.',
+  id: 'domino',
+  drop(s) { s.pass = 0; }, name: 'Dominó', emoji: '⚅', cat: 'Cartas', min: 2, max: 4, desc: 'O de sempre, com compra do monte.', rules: 'Encaixe uma peça numa das pontas. Sem jogada, compre até conseguir ou passe quando o monte acabar. Ganha quem bater. Se o jogo fechar, ganha quem tiver menos pontos na mão.',
   setup(ctx) { const d = shuffle(range(7).flatMap(a => range(a + 1).map(b => [b, a]))), order = shuffle(ctx.players), hand = Object.fromEntries(order.map(p => [p, d.splice(0, 7)])); let best = [-1, order[0]]; for (const p of order) for (const [a, b] of hand[p]) { const v = a === b ? 100 + a : a + b; if (v > best[0]) best = [v, p]; } return { order, hand, stock: d, line: [], turn: best[1], pass: 0 }; },
   action(s, pid, a, ctx) {
     if (s.turn !== pid) return NOT; const h = s.hand[pid], can = h.some(t => domFit(s, t).length);
@@ -75,7 +77,7 @@ export const handWin = r => { for (const t of [0, 1]) if (r.filter(x => x === t)
 const pc = (c, at = '', cls = '') => c ? `<button class="card ${'02'.includes(c[1]) ? 'rd' : ''} ${cls}" ${at} aria-label="${c[0]} de ${NP[c[1]]}"><b>${c[0]}</b><i>${SU[c[1]]}\uFE0E</i></button>` : `<span class="card back ${cls}"></span>`;
 const NAMES = { 3: 'Truco', 6: 'Seis', 9: 'Nove', 12: 'Doze' };
 const truco = {
-  id: 'truco', name: 'Truco Paulista', emoji: '♣️', cat: 'Cartas', min: 2, max: 4, desc: 'Mano a mano ou em duplas, até 12.', rules: 'Com 2 ou 4 pessoas (duplas alternadas). Melhor de três rodadas. A manilha é a carta seguinte à vira, e o naipe desempata: ♣ > ♥ > ♠ > ♦. Peça truco para valer 3, 6, 9 ou 12. Quando alguém tem 11 pontos, não se pede truco nessa mão. Ganha quem fizer 12.',
+  id: 'truco', whole: true, name: 'Truco Paulista', emoji: '♣️', cat: 'Cartas', min: 2, max: 4, desc: 'Mano a mano ou em duplas, até 12.', rules: 'Com 2 ou 4 pessoas (duplas alternadas). Melhor de três rodadas. A manilha é a carta seguinte à vira, e o naipe desempata: ♣ > ♥ > ♠ > ♦. Peça truco para valer 3, 6, 9 ou 12. Quando alguém tem 11 pontos, não se pede truco nessa mão. Ganha quem fizer 12.',
   setup(ctx) { if (ctx.players.length === 3) return 'Truco é com 2 ou 4 pessoas'; const s = { order: shuffle(ctx.players), pts: [0, 0], first: 0 }; truco.deal(s); return s; },
   deal(s) { const d = shuffle([...ORD].flatMap(r => range(4).map(n => r + n))); s.hand = Object.fromEntries(s.order.map(p => [p, d.splice(0, 3)])); s.vira = d.pop(); s.man = ORD[(ORD.indexOf(s.vira[0]) + 1) % 10]; s.r = []; s.tb = []; s.val = 1; s.last = null; s.ask = null; s.wait = 0; s.lead = s.first; s.turn = s.order[s.first]; },
   team: (s, p) => s.order.indexOf(p) % 2,
@@ -106,7 +108,8 @@ const truco = {
 
 // ── Memória ──
 const memoria = {
-  id: 'memoria', name: 'Memória', emoji: '🧠', cat: 'Rapidinhos', min: 1, max: 8, desc: 'Ache os pares. Dá para usar as fotos da turma!', rules: 'Vire duas cartas. Se formarem par, você marca ponto e joga de novo. As fotos do álbum entram primeiro.',
+  id: 'memoria',
+  drop(s, pid, ctx, was) { if (was) { s.up = []; s.wait = 0; } }, name: 'Memória', emoji: '🧠', cat: 'Rapidinhos', min: 1, max: 8, desc: 'Ache os pares. Dá para usar as fotos da turma!', rules: 'Vire duas cartas. Se formarem par, você marca ponto e joga de novo. As fotos do álbum entram primeiro.',
   options: [{ k: 'n', label: 'Pares', type: 'select', ch: [[8, '8 pares'], [12, '12 pares'], [18, '18 pares']], def: 12 }, { k: 'cards', label: 'Figuras', type: 'cards', def: { ...DEF_CARDS, cats: ['animais', 'comidas'] } }],
   setup(ctx) { const n = +ctx.opts.n, all = buildCards({ ...ctx.opts.cards, custom: '' }, ctx.photos, n * 2), ph = shuffle(all.filter(c => c.p)), seen = new Set(), em = shuffle(all.filter(c => !c.p && !seen.has(c.e) && seen.add(c.e))), order = shuffle(ctx.players), c = [...ph, ...em].slice(0, n); return { order, turn: order[0], score: zero(order), cards: shuffle([...c, ...c].map(x => ({ e: x.e, w: x.w, p: x.p }))), got: {}, up: [] }; },
   action(s, pid, a, ctx) { if (s.turn !== pid || s.wait) return NOT; if (!s.cards[a.i] || s.got[a.i] || s.up.includes(a.i)) return 'Essa já está virada'; s.up.push(a.i); if (s.up.length < 2) return; const [x, y] = s.up.map(i => s.cards[i]); if (x.w === y.w && x.p === y.p) { s.up.forEach(i => s.got[i] = pid); s.up = []; s.score[pid]++; if (Object.keys(s.got).length === s.cards.length) finish(s, top(s.score)); } else s.wait = ctx.now + 1500; },

@@ -1,11 +1,12 @@
-import { act, esc, pick, shuffle, range, zero, top, finish, norm, near, text, NOT } from '../util.js?v=20261231171622';
-import { buildCards, mix, DEF_CARDS } from '../data/cards.js?v=20261231171622';
+import { act, esc, pick, shuffle, range, zero, top, finish, norm, near, text, NOT } from '../util.js?v=20261231172553';
+import { buildCards, mix, DEF_CARDS } from '../data/cards.js?v=20261231172553';
 const form = (o, ph, btn, max = 40) => `<form class="row say" data-form="${esc(JSON.stringify(o))}"><input name="w" maxlength="${max}" placeholder="${ph}" autocomplete="off" autocapitalize="off" enterkeyhint="send" required><button class="btn pri">${btn}</button></form>`;
 export { form };
 
 // ── Imagem e Ação ── fases: pick → play → show
 const imagem = {
-  id: 'imagem', name: 'Imagem e Ação', emoji: '🎨', cat: 'Desenho e mímica', min: 2, max: 24, nobots: true, desc: 'Desenhe e a turma adivinha. Com as fotos e palavras de vocês!', rules: 'Na sua vez, escolha uma de três cartas e desenhe ou faça a mímica sem falar. No desenho, os outros digitam o palpite: quem acerta antes ganha mais. Na mímica (todos no mesmo lugar ou em chamada de vídeo), quem está fazendo toca no nome de quem acertou. Em times, só o time da vez adivinha. As fotos do álbum viram cartas.',
+  id: 'imagem',
+  drop(s, pid, ctx) { s.got = s.got.filter(p => p !== pid); s.feed = s.feed.filter(f => f.p !== pid); if (s.team && new Set(s.order.map(p => s.team[p])).size < 2) return finish(s, [], 'Um time ficou vazio'); if (s.drawer === pid) imagem.next(s, ctx); else if (s.ph === 'play' && !imagem.guessers(s).length) imagem.end(s, ctx); }, name: 'Imagem e Ação', emoji: '🎨', cat: 'Desenho e mímica', min: 2, max: 24, nobots: true, desc: 'Desenhe e a turma adivinha. Com as fotos e palavras de vocês!', rules: 'Na sua vez, escolha uma de três cartas e desenhe ou faça a mímica sem falar. No desenho, os outros digitam o palpite: quem acerta antes ganha mais. Na mímica (todos no mesmo lugar ou em chamada de vídeo), quem está fazendo toca no nome de quem acertou. Em times, só o time da vez adivinha. As fotos do álbum viram cartas.',
   options: [
     { k: 'mode', label: 'Como jogar', type: 'select', ch: [['draw', 'Só desenho'], ['mix', 'Desenho e mímica misturados']], def: 'draw' },
     { k: 'teams', label: 'Times', type: 'select', ch: [[0, 'Todos contra todos'], [2, '2 times'], [3, '3 times']], def: 0 },
@@ -62,7 +63,9 @@ const mimica = { ...imagem, id: 'mimica', name: 'Mímica', emoji: '🎭', desc: 
 // ── Telefone sem Fio ── cada um tem uma corrente; alterna frase e desenho
 const FR = ['Um gato dirigindo um caminhão', 'Papai Noel de férias na praia', 'Vovó andando de skate', 'Cachorro fazendo churrasco', 'Um peru fugindo da ceia', 'Astronauta comendo coxinha', 'Dinossauro escovando os dentes', 'Rena presa no engarrafamento', 'Tio dormindo no sofá', 'Boneco de neve no deserto', 'Girafa no elevador', 'Pinguim surfando', 'Um pão de queijo gigante', 'Vaca voando de balão'];
 const telefone = {
-  id: 'telefone', name: 'Telefone sem Fio', emoji: '☎️', cat: 'Desenho e mímica', min: 3, max: 12, nobots: true, desc: 'Frase vira desenho, que vira frase, que vira… confusão.', rules: 'Todos escrevem uma frase. Ela passa para o lado e vira desenho; o desenho passa e vira frase, e assim por diante. No fim, vejam juntos como cada ideia se transformou.',
+  id: 'telefone', keep: true,
+  drop(s, pid, ctx) { (s.gone ||= []).push(pid); telefone.fill(s, ctx); if (s.gone.length >= s.order.length - 1) finish(s, [], 'Todo mundo saiu'); },
+  fill(s, ctx) { while (s.ph === 'go' && s.gone?.length) { for (const p of s.gone) { const c = s.ch[telefone.idx(s, p)]; if (c.length <= s.step) c.push({ by: p, ...(s.step % 2 ? { st: [] } : { w: s.step ? '(saiu do jogo)' : pick(FR) }) }); } if (!s.ch.every(c => c.length > s.step)) return; telefone.adv(s, ctx); } }, name: 'Telefone sem Fio', emoji: '☎️', cat: 'Desenho e mímica', min: 3, max: 12, nobots: true, desc: 'Frase vira desenho, que vira frase, que vira… confusão.', rules: 'Todos escrevem uma frase. Ela passa para o lado e vira desenho; o desenho passa e vira frase, e assim por diante. No fim, vejam juntos como cada ideia se transformou.',
   options: [{ k: 'time', label: 'Tempo por etapa', type: 'select', ch: [[60, '1 min'], [90, '1 min 30'], [150, '2 min 30'], [600, 'Sem pressa']], def: 90 }],
   setup(ctx) { const order = shuffle(ctx.players); return { order, step: 0, n: Math.min(order.length, 7), ch: order.map(() => []), ph: 'go', deadline: ctx.now + ctx.opts.time * 1000 }; },
   idx: (s, pid) => { const i = s.order.indexOf(pid), n = s.order.length; return i < 0 ? -1 : (i - s.step % n + n) % n; },
@@ -71,9 +74,9 @@ const telefone = {
     if (s.ph === 'show') { if (a.t !== 'next') return; if (s.k < s.n) s.k++; else if (s.a < s.ch.length - 1) { s.a++; s.k = 1; } else finish(s, [], 'Que viagem! Ninguém perde neste jogo.'); return; }
     const i = telefone.idx(s, pid); if (i < 0) return 'Você está assistindo'; const c = s.ch[i]; if (c.length > s.step) return 'Já enviou';
     if (s.step % 2) { if (!Array.isArray(a.st)) return; let n = 0; const st = []; for (const x of a.st.slice(0, 500)) { const p = (x.p || []).map(v => Math.round(+v) || 0); n += p.length; if (n > 14000) break; st.push({ c: /^#[0-9a-f]{6}$/i.test(x.c) ? x.c : '#222222', w: Math.min(80, +x.w || 4), p }); } c.push({ by: pid, st }); } else { const w = text(a.w, 90); if (!w) return 'Escreva alguma coisa'; c.push({ by: pid, w }); }
-    if (s.ch.every(c => c.length > s.step)) telefone.adv(s, ctx);
+    if (s.ch.every(c => c.length > s.step)) { telefone.adv(s, ctx); telefone.fill(s, ctx); }
   },
-  tick(s, ctx) { if (s.ph === 'go' && ctx.now > s.deadline + 1500) { telefone.adv(s, ctx); return true; } },
+  tick(s, ctx) { if (s.ph === 'go' && ctx.now > s.deadline + 1500) { telefone.adv(s, ctx); telefone.fill(s, ctx); return true; } },
   view(s, pid) { if (s.ph === 'show') return { ph: 'show', own: s.order[s.a], a: s.a, tot: s.ch.length, items: s.ch[s.a].slice(0, s.k), end: s.k >= s.n && s.a === s.ch.length - 1 }; const i = telefone.idx(s, pid), c = s.ch[i]; return { ph: 'go', step: s.step, n: s.n, done: !c || c.length > s.step, play: !!c, prev: c && c.length === s.step ? c.at(-1) : null, wait: s.order.filter(p => s.ch[telefone.idx(s, p)].length <= s.step) }; },
   render(v, api) {
     if (v.ph === 'show') return `<h2 class="cent">A história de ${esc(api.name(v.own))} <small>(${v.a + 1}/${v.tot})</small></h2><div class="chain">${v.items.map((x, i) => `<div class="link">${api.av(x.by)}<div><small>${esc(api.name(x.by))}</small>${x.st ? api.still(x.st) : `<p>${esc(x.w)}</p>`}</div></div>`).join('')}</div><div class="row"><button class="btn pri big" ${act({ t: 'next' })}>${v.end ? 'Terminar' : 'Continuar'}</button></div>`;
