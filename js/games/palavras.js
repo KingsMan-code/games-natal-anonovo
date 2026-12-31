@@ -1,7 +1,7 @@
-import { act, ui, esc, pick, rnd, shuffle, range, zero, top, after, finish, norm, near, text, NOT } from '../util.js?v=20261231185454';
-import { buildCards, mix, DEF_CARDS } from '../data/cards.js?v=20261231185454';
-import { TERMO } from '../data/textos.js?v=20261231185454';
-import { form } from './desenho.js?v=20261231185454';
+import { act, ui, esc, pick, rnd, shuffle, range, zero, top, after, finish, norm, near, text, NOT } from '../util.js?v=20261231185256';
+import { PACKS, buildCards, mix, DEF_CARDS } from '../data/cards.js?v=20261231185256';
+import { TERMO } from '../data/textos.js?v=20261231185256';
+import { form } from './desenho.js?v=20261231185256';
 const letters = w => [...w.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()];
 
 // ── Stop / Adedonha ──
@@ -33,6 +33,8 @@ const stop = {
 
 // ── Forca ──
 const kb = (cls, dis = false, extra = '') => `<div class="kb">${['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'].map((r, i) => `<div>${i === 2 ? extra.split('|')[0] || '' : ''}${[...r].map(c => `<button class="key ${cls(c)}" ${ui({ key: c })} ${dis || cls(c) === 'off' ? 'disabled' : ''}>${c}</button>`).join('')}${i === 2 ? extra.split('|')[1] || '' : ''}</div>`).join('')}</div>`;
+// o tema sai da própria palavra, então partidas salvas antes dele também mostram
+const tema = c => { if (c.p) return '📷 Fotos da turma'; if (c.own) return '✏️ Palavras da turma'; const p = Object.values(PACKS).find(p => p.cards.some(x => x.w === c.w)); return p ? `${p.icon} ${p.name}` : ''; };
 const forca = {
   id: 'forca', name: 'Forca', emoji: '🪢', cat: 'Palavras', min: 1, max: 12, desc: 'Adivinhe a palavra letra por letra.', rules: 'Cada um fala uma letra na sua vez. Acertou: ganha 10 pontos por letra e continua. Errou: passa a vez e o boneco vai se formando. Quem chutar a palavra certa ganha 50. Seis erros e ninguém leva.',
   options: [{ k: 'rounds', label: 'Palavras', type: 'select', ch: [[3, '3'], [5, '5'], [8, '8']], def: 5 }, { k: 'cards', label: 'Palavras', type: 'cards', def: DEF_CARDS }],
@@ -41,13 +43,14 @@ const forca = {
   end(s, ctx, m, won = true) { s.wait = ctx.now + 4500; s.msg = m; s.won = won; },
   action(s, pid, a, ctx) { if (s.turn !== pid || s.wait) return NOT; const L = letters(s.card.w); if (a.w) { if (norm(a.w) === norm(s.card.w)) { s.score[pid] += 50; return forca.end(s, ctx, `🎉 ${ctx.name(pid)} acertou!`); } s.err++; s.msg = `“${text(a.w, 30)}” não é`; s.turn = after(s, pid); } else { if (!/^[A-Z]$/.test(a.l) || s.g.includes(a.l)) return 'Letra já usada'; s.g.push(a.l); const n = L.filter(c => c === a.l).length; s.msg = ''; if (n) { s.score[pid] += n * 10; if (L.every(c => !/[A-Z]/.test(c) || s.g.includes(c))) return forca.end(s, ctx, `🎉 ${ctx.name(pid)} completou!`); } else { s.err++; s.turn = after(s, pid); } } if (s.err >= 6) forca.end(s, ctx, '💀 Enforcado!', false); },
   tick(s, ctx) { if (s.wait && ctx.now > s.wait) { if (s.n >= s.total) finish(s, top(s.score)); else { forca.go(s); s.turn = after(s, s.turn); } return true; } },
-  view(s) { const L = letters(s.card.w), W = [...s.card.w], show = s.wait || s.over; return { n: s.n, total: s.total, g: s.g, err: s.err, show: !!show, won: !!show && s.won, card: show ? s.card : null, cat: s.card.p ? '📷 Foto da turma' : s.card.own ? '✏️ Palavra da turma' : '', hit: s.g.filter(c => L.includes(c)), m: L.map((c, i) => show || !/[A-Z]/.test(c) || s.g.includes(c) ? W[i] : '_') }; },
+  view(s) { const L = letters(s.card.w), W = [...s.card.w], show = s.wait || s.over; return { n: s.n, total: s.total, g: s.g, err: s.err, show: !!show, won: !!show && s.won, card: show ? s.card : null, cat: tema(s.card), hit: s.g.filter(c => L.includes(c)), m: L.map((c, i) => show || !/[A-Z]/.test(c) || s.g.includes(c) ? W[i] : '_') }; },
   auto: (s, pid) => s.turn === pid && !s.wait ? { l: [...'AEOSRINDMUTCLPVGHQBFZJXKWY'].find(c => !s.g.includes(c)) } : null,
   render(v, api) {
     const P = (d, k) => `<path class="pt" pathLength="1" data-k="${k}" d="${d}"/>`, w = v.won, dead = !w && v.err >= 6, n = w ? 6 : v.err;
     const parts = [`<circle class="pt" pathLength="1" cx="70" cy="34" r="9"/>`, P('M70 43V72', 'tr'), P(w ? 'M70 50L57 38' : 'M70 50L58 62', 'bl' + w), P(w ? 'M70 50L83 38' : 'M70 50L82 62', 'br' + w), P('M70 72L60 88', 'pl'), P('M70 72L80 88', 'pr')];
     const eyes = n ? dead ? '<path d="M65 31l3 3m0-3l-3 3M72 31l3 3m0-3l-3 3"/>' : '<path d="M67 32v.5M73 32v.5"/>' : '', mouth = !n ? '' : w ? '<path d="M66 36.500Q70 41 74 36.500"/>' : dead ? '<path d="M67 39h6"/>' : n < 3 ? '<path d="M67 38h6"/>' : '<path d="M67 39Q70 35.500 73 39"/>', my = v.turn === api.me && !v.show;
-    return `<p class="note">Palavra ${v.n} de ${v.total} ${v.cat ? '· ' + v.cat : ''}</p><div class="hang"><svg viewBox="0 0 110 104" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" role="img" aria-label="${v.err} erros"><path d="M10 100H60M25 100V10H70M25 26L41 10"/><g class="man-g ${w ? 'free' : dead ? 'dead' : ''}" data-k="m${v.n}">${w ? '' : '<path data-k="rope" class="rope" d="M70 10V25"/>'}<g>${parts.slice(0, n).join('')}</g><g class="fc-l" data-k="f${n}${w}">${eyes}${mouth}</g></g></svg>${v.card ? api.pic(v.card) : ''}</div><p class="mask">${v.m.map(c => c === ' ' ? '<i class="sp"></i>' : `<i>${c === '_' ? '' : esc(c)}</i>`).join('')}</p>${kb(c => v.g.includes(c) ? v.hit.includes(c) ? 'g off' : 'x off' : '', !my)}${my ? form({ t: 'w' }, 'Chutar a palavra', 'Chutar') : ''}`;
+    const ws = v.m.reduce((a, c) => { c === ' ' ? a.push([]) : a.at(-1).push(c); return a; }, [[]]).filter(x => x.length), big = Math.max(...ws.map(x => x.length));
+    return `<p class="note">Palavra ${v.n} de ${v.total}</p>${v.cat ? `<p class="tema"><small>Tema</small> <b>${esc(v.cat)}</b></p>` : ''}<div class="hang"><svg viewBox="0 0 110 104" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" role="img" aria-label="${v.err} erros"><path d="M10 100H60M25 100V10H70M25 26L41 10"/><g class="man-g ${w ? 'free' : dead ? 'dead' : ''}" data-k="m${v.n}">${w ? '' : '<path data-k="rope" class="rope" d="M70 10V25"/>'}<g>${parts.slice(0, n).join('')}</g><g class="fc-l" data-k="f${n}${w}">${eyes}${mouth}</g></g></svg>${v.card ? api.pic(v.card) : ''}</div><div class="fword" style="--n:${big}">${ws.map(x => `<span>${x.map(c => `<i>${c === '_' ? '' : esc(c)}</i>`).join('')}</span>`).join('')}</div>${kb(c => v.g.includes(c) ? v.hit.includes(c) ? 'g off' : 'x off' : '', !my)}${my ? form({ t: 'w' }, 'Chutar a palavra', 'Chutar') : ''}`;
   },
   ui(m, api) { api.act({ l: m.key }); },
 };
