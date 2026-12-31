@@ -1,5 +1,5 @@
-import { act, ui, rnd, pick, shuffle, range, zero, top, after, finish, NOT, esc } from '../util.js?v=20261231192028';
-import { buildCards, mix, DEF_CARDS } from '../data/cards.js?v=20261231192028';
+import { act, ui, rnd, pick, shuffle, range, zero, top, after, finish, NOT, esc } from '../util.js?v=20261231192252';
+import { buildCards, mix, DEF_CARDS } from '../data/cards.js?v=20261231192252';
 
 // ── Um! (estilo UNO) ── carta: cor + valor. s=pular r=inverter d=+2 w=coringa f=+4
 const COL = { r: 'Vermelho', y: 'Amarelo', g: 'Verde', b: 'Azul' }, SY = { s: '⊘', r: '⇄', d: '+2', w: '★', f: '+4' };
