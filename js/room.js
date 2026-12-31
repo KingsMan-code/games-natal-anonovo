@@ -30,7 +30,7 @@ export class Ink { // desenho compartilhado ao vivo
   }
 }
 
-// Quadro de salas abertas: só aparece nele quem o anfitrião deixou visível.
+// Quadro de salas abertas: todas as salas aparecem nele enquanto o anfitrião está com a página aberta.
 export const openBoard = (on, st = () => {}) => openBus('GNA-SALAS-ABERTAS', ['l'], (t, m) => on(m), st);
 
 class Base {
@@ -47,15 +47,14 @@ export class Host extends Base {
     const old = store.get('host:' + code);
     const n = Date.now();
     if (old) { this.d = old; this.me = old.hostId; for (const p of old.photos) { const x = store.get('ph:' + p.id); if (x) this.photos[p.id] = x; } old.photos = old.photos.filter(p => this.photos[p.id]); this.profile(prof); }
-    else { this.me = 'p1'; this.d = { code, hostId: 'p1', seq: 1, players: [{ id: 'p1', name: cut(prof.name, 18), av: okAv(prof.av), on: true, wins: 0 }], photos: [], hist: [], open: !!prof.open, gameId: null, opts: {}, sel: ['p1'], state: null, gid: 0 }; }
+    else { this.me = 'p1'; this.d = { code, hostId: 'p1', seq: 1, players: [{ id: 'p1', name: cut(prof.name, 18), av: okAv(prof.av), on: true, wins: 0 }], photos: [], hist: [], gameId: null, opts: {}, sel: ['p1'], state: null, gid: 0 }; }
     this.d.hist ||= []; this.rv = n; this.n = n; this.sent = {}; this.acks = {}; this.botAt = 0; this.seen = {};
     this.push(true);
     this.bus = await openBus(code, ['h', 'all'], (t, m) => this.recv(t, m), b => { this.cb.net(b.up); if (b.up) this.hb(); });
-    this.stop = ticker(400, () => this.tick()); if (this.d.open) this.list();
+    this.stop = ticker(400, () => this.tick()); this.list();
   }
   async list() { if (this.board || this.boarding) return; this.boarding = true; const b = await openBoard(() => {}, () => this.announce()); this.boarding = false; if (this.gone) return b.close(); this.board = b; this.announce(); }
-  announce(off) { const me = this.d.players.find(p => p.id === this.me); if (this.board && (off || this.d.open)) this.board.send('l', off ? { off: 1, code: this.d.code } : { code: this.d.code, name: me.name, n: this.d.players.filter(p => p.on).length, g: this.d.state ? this.d.gameId : '' }); }
-  setOpen(v) { this.d.open = v; v ? this.list() : this.announce(true); this.push(true); }
+  announce(off) { const me = this.d.players.find(p => p.id === this.me); if (this.board) this.board.send('l', off ? { off: 1, code: this.d.code } : { code: this.d.code, name: me.name, n: this.d.players.filter(p => p.on).length, g: this.d.state ? this.d.gameId : '' }); }
   want(g, pid = this.me) { const p = this.d.players.find(x => x.id === pid); if (!p || !GAMES[g]) return; p.want = p.want === g ? '' : g; this.push(true); }
   pub() { const { state, seq, ...r } = this.d; return { ...r, rv: this.rv, players: r.players.map(({ token, ...p }) => p) }; }
   ctx() { return { now: Date.now(), players: this.d.sel, opts: this.d.opts[this.d.gameId] || {}, photos: this.d.photos, host: this.me, name: id => this.d.players.find(p => p.id === id)?.name || '?' }; }
