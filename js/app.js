@@ -1,11 +1,11 @@
-import { Host, Guest, openBoard, newCode, store, MAXP } from './room.js?v=20261231185333';
-import { dragging } from './drag.js?v=20261231185333';
-import { LIST, GAMES } from './games/index.js?v=20261231185333';
-import { PACKS, buildCards } from './data/cards.js?v=20261231185333';
-import { esc, ui, ranking } from './util.js?v=20261231185333';
-import { padHTML, mountPad, draw } from './pad.js?v=20261231185333';
-import qrcode from '../vendor/qrcode.js?v=20261231185333';
-const VERSION = '20261231185333';
+import { Host, Guest, openBoard, newCode, store, MAXP } from './room.js?v=20261231185454';
+import { dragging } from './drag.js?v=20261231185454';
+import { LIST, GAMES } from './games/index.js?v=20261231185454';
+import { PACKS, buildCards } from './data/cards.js?v=20261231185454';
+import { esc, ui, ranking } from './util.js?v=20261231185454';
+import { padHTML, mountPad, draw } from './pad.js?v=20261231185454';
+import qrcode from '../vendor/qrcode.js?v=20261231185454';
+const VERSION = '20261231185454';
 // se o navegador abriu uma cópia antiga, busca a nova sozinho (uma vez só por versão)
 async function fresh() {
   try { const { v } = await (await fetch('versao.json?' + Date.now(), { cache: 'no-store' })).json(); if (!/^\w+$/.test(v) || v === VERSION || new URLSearchParams(location.search).get('v') === v) return; if (S?.isHost && S.view && !S.view.v.over) return; location.replace(location.pathname + '?v=' + v + location.hash); } catch {}
