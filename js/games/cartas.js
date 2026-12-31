@@ -1,5 +1,5 @@
-import { act, ui, rnd, pick, shuffle, range, zero, top, after, finish, NOT, esc } from '../util.js?v=20261231184812';
-import { buildCards, mix, DEF_CARDS } from '../data/cards.js?v=20261231184812';
+import { act, ui, rnd, pick, shuffle, range, zero, top, after, finish, NOT, esc } from '../util.js?v=20261231185049';
+import { buildCards, mix, DEF_CARDS } from '../data/cards.js?v=20261231185049';
 
 // ── Um! (estilo UNO) ── carta: cor + valor. s=pular r=inverter d=+2 w=coringa f=+4
 const COL = { r: 'Vermelho', y: 'Amarelo', g: 'Verde', b: 'Azul' }, SY = { s: '⊘', r: '⇄', d: '+2', w: '★', f: '+4' };
@@ -109,6 +109,8 @@ const truco = {
 };
 
 // ── Memória ──
+// verso das cartas: verde, losango amarelo e círculo azul
+const VERSO = '<svg class="verso" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" fill="#009739"/><path d="M20 4.500 36 20 20 35.500 4 20z" fill="#fedd00"/><circle cx="20" cy="20" r="7.800" fill="#1c3f94"/><path d="M12.500 18.200c5.500-.9 11 .8 14.700 4.500" fill="none" stroke="#fff" stroke-width="1.700"/></svg>';
 const memoria = {
   id: 'memoria',
   drop(s, pid, ctx, was) { if (was) { s.up = []; s.wait = 0; } }, name: 'Memória', emoji: '🧠', cat: 'Rapidinhos', min: 1, max: 8, desc: 'Ache os pares. Dá para usar as fotos da turma!', rules: 'Vire duas cartas. Se formarem par, você marca ponto e joga de novo. As fotos do álbum entram primeiro.',
@@ -118,6 +120,6 @@ const memoria = {
   tick(s, ctx) { if (s.wait && ctx.now > s.wait) { s.wait = 0; s.up = []; s.turn = after(s, s.turn); return true; } },
   view: s => ({ order: s.order, got: s.got, cards: s.cards.map((c, i) => s.got[i] || s.up.includes(i) ? c : 0) }),
   auto(s, pid) { if (s.turn !== pid || s.wait) return; const f = range(s.cards.length).filter(i => !s.got[i] && !s.up.includes(i)); if (s.up.length && Math.random() < .35) return { i: f.find(i => s.cards[i].w === s.cards[s.up[0]].w && s.cards[i].p === s.cards[s.up[0]].p) }; return { i: pick(f) }; },
-  render: (v, api) => `<div class="board mem n${v.cards.length}">${v.cards.map((c, i) => `<button class="mc ${c ? 'up' : ''} ${v.got[i] ? 'got' : ''}" ${act({ i })} aria-label="carta ${i + 1}">${c ? api.pic(c) : '<span>★</span>'}</button>`).join('')}</div>`,
+  render: (v, api) => `<div class="board mem n${v.cards.length}">${v.cards.map((c, i) => `<button class="mc ${c ? 'up' : ''} ${v.got[i] ? 'got' : ''}" ${act({ i })} aria-label="carta ${i + 1}">${c ? api.pic(c) : VERSO}</button>`).join('')}</div>`,
 };
 export default [um, domino, truco, memoria];
