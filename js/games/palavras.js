@@ -1,7 +1,7 @@
-import { act, ui, esc, pick, rnd, shuffle, range, zero, top, after, finish, norm, near, text, NOT } from '../util.js?v=20261231191250';
-import { PACKS, buildCards, mix, DEF_CARDS } from '../data/cards.js?v=20261231191250';
-import { TERMO } from '../data/textos.js?v=20261231191250';
-import { form } from './desenho.js?v=20261231191250';
+import { act, ui, esc, pick, rnd, shuffle, range, zero, top, after, finish, norm, near, text, NOT } from '../util.js?v=20261231191456';
+import { PACKS, buildCards, mix, DEF_CARDS } from '../data/cards.js?v=20261231191456';
+import { TERMO, TERMOS } from '../data/textos.js?v=20261231191456';
+import { form } from './desenho.js?v=20261231191456';
 const letters = w => [...w.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()];
 
 // ── Stop / Adedonha ──
@@ -58,19 +58,21 @@ const forca = {
 // ── Termo ──
 export const mark = (g, w) => { const r = Array(5).fill('x'), rest = []; for (let i = 0; i < 5; i++) g[i] === w[i] ? r[i] = 'g' : rest.push(w[i]); for (let i = 0; i < 5; i++) if (r[i] === 'x') { const k = rest.indexOf(g[i]); if (k >= 0) { r[i] = 'y'; rest.splice(k, 1); } } return r.join(''); };
 const termo = {
-  id: 'termo', name: 'Palavra de 5 (Termo)', emoji: '🟩', cat: 'Palavras', min: 1, max: 12, desc: 'A mesma palavra para todos: quem acha primeiro?', rules: 'Descubra a palavra de cinco letras em seis tentativas, sem acentos. Verde: letra no lugar certo. Amarelo: está na palavra, em outro lugar. Menos tentativas, mais pontos, com bônus para quem termina primeiro.',
-  options: [{ k: 'rounds', label: 'Palavras', type: 'select', ch: [[1, '1'], [3, '3'], [5, '5']], def: 3 }, { k: 'time', label: 'Tempo', type: 'select', ch: [[120, '2 min'], [180, '3 min'], [300, '5 min']], def: 180 }],
-  setup(ctx) { const order = [...ctx.players], s = { order, score: zero(order), n: 0, words: shuffle(TERMO).slice(0, +ctx.opts.rounds) }; termo.go(s, ctx); return s; },
-  go(s, ctx) { s.w = s.words[s.n++].toUpperCase(); s.g = Object.fromEntries(s.order.map(p => [p, []])); s.first = null; s.show = false; s.deadline = ctx.now + ctx.opts.time * 1000; },
+  id: 'termo', name: 'Palavra de 5 (Termo)', emoji: '🟩', cat: 'Palavras', min: 1, max: 12, desc: 'A mesma palavra para todos: quem acha primeiro?', rules: 'Descubra a palavra de cinco letras em seis tentativas, sem acentos. O tema aparece como dica. Verde: letra no lugar certo. Amarelo: está na palavra, em outro lugar. Menos tentativas, mais pontos, com bônus para quem termina primeiro.',
+  options: [{ k: 'temas', label: 'Temas', type: 'multi', ch: Object.keys(TERMOS).map(t => [t, t]), def: Object.keys(TERMOS) }, { k: 'rounds', label: 'Palavras', type: 'select', ch: [[1, '1'], [3, '3'], [5, '5']], def: 3 }, { k: 'time', label: 'Tempo', type: 'select', ch: [[120, '2 min'], [180, '3 min'], [300, '5 min']], def: 180 }],
+  setup(ctx) { const order = [...ctx.players], s = { order, score: zero(order), n: 0, ...termo.sorteia(ctx.opts.temas, +ctx.opts.rounds) }; termo.go(s, ctx); return s; },
+  go(s, ctx) { s.tema = s.tm?.[s.n]; s.w = s.words[s.n++].toUpperCase(); s.g = Object.fromEntries(s.order.map(p => [p, []])); s.first = null; s.show = false; s.deadline = ctx.now + ctx.opts.time * 1000; },
+  // alterna os temas escolhidos, sem repetir palavra
+  sorteia(ts, n) { ts = shuffle(ts?.length ? ts : Object.keys(TERMOS)); const d = ts.map(t => shuffle(TERMOS[t].split(' '))), tm = range(n).map(i => ts[i % ts.length]); return { tm, words: tm.map((_, i) => d[i % ts.length].pop()) }; },
   done: (s, p) => s.g[p].length >= 6 || s.g[p].includes(s.w),
   action(s, pid, a, ctx) { if (!s.g[pid]) return 'Você está assistindo'; if (s.show || termo.done(s, pid)) return; const w = letters(String(a.w)).join(''); if (!/^[A-Z]{5}$/.test(w)) return 'Digite 5 letras'; s.g[pid].push(w); if (w === s.w) { s.score[pid] += (7 - s.g[pid].length) * 10 + (s.first ? 0 : 15); s.first ||= pid; } if (s.order.every(p => termo.done(s, p))) { s.show = true; s.deadline = ctx.now + 6000; } },
   tick(s, ctx) { if (ctx.now > s.deadline) { if (!s.show) { s.show = true; s.deadline = ctx.now + 6000; } else if (s.n >= s.words.length) finish(s, top(s.score)); else termo.go(s, ctx); return true; } },
-  view: (s, pid) => ({ n: s.n, total: s.words.length, order: s.order, w: s.show || s.over ? s.w : null, me: (s.g[pid] || []).map(w => [w, mark(w, s.w)]), play: !!s.g[pid], done: s.g[pid] ? termo.done(s, pid) : true, oth: s.order.filter(p => p !== pid).map(p => [p, s.g[p].map(w => mark(w, s.w))]) }),
-  auto(s, pid) { if (!s.show && s.g[pid] && !termo.done(s, pid) && Math.random() < .12) { const f = TERMO.map(w => w.toUpperCase()).filter(w => s.g[pid].every(g => mark(g, s.w) === mark(g, w))); return { w: pick(f) }; } },
+  view: (s, pid) => ({ n: s.n, total: s.words.length, tema: s.tema, order: s.order, w: s.show || s.over ? s.w : null, me: (s.g[pid] || []).map(w => [w, mark(w, s.w)]), play: !!s.g[pid], done: s.g[pid] ? termo.done(s, pid) : true, oth: s.order.filter(p => p !== pid).map(p => [p, s.g[p].map(w => mark(w, s.w))]) }),
+  auto(s, pid) { if (!s.show && s.g[pid] && !termo.done(s, pid) && Math.random() < .12) { const f = (s.tema ? TERMOS[s.tema].split(' ') : TERMO).map(w => w.toUpperCase()).filter(w => s.g[pid].every(g => mark(g, s.w) === mark(g, w))); return { w: pick(f) }; } },
   render(v, api) {
     const L = api.L, cur = L.t || ''; if (L.n !== v.n) { L.n = v.n; L.t = ''; } const best = {}; v.me.forEach(([w, m]) => [...w].forEach((c, i) => { const r = { x: 1, y: 2, g: 3 }; if ((r[m[i]] || 0) > (r[best[c]] || 0)) best[c] = m[i]; }));
     const row = i => { const [w, m] = v.me[i] || [i === v.me.length && !v.done ? cur : '', '']; return `<div>${range(5).map(k => `<i class="${m[k] || ''}">${w[k] || ''}</i>`).join('')}</div>`; };
-    return `<p class="note">Palavra ${v.n} de ${v.total}</p>${v.w ? `<p class="bigmsg sm">Era <b>${v.w}</b></p>` : ''}${v.play ? `<div class="termo">${range(6).map(row).join('')}</div>` : ''}<div class="tmini">${v.oth.map(([p, r]) => `<div>${r.map(m => `<p>${[...m].map(c => `<i class="${c}"></i>`).join('')}</p>`).join('')}<small>${esc(api.name(p))}</small></div>`).join('')}</div>${v.play && !v.done && !v.w ? kb(c => best[c] || '', false, `<button class="key wide" ${ui({ key: 'ok' })}>ENTER</button>|<button class="key wide" ${ui({ key: 'del' })} aria-label="apagar">⌫</button>`) : ''}`;
+    return `<p class="note">Palavra ${v.n} de ${v.total}</p>${v.tema ? `<p class="tema"><small>Tema</small> ${esc(v.tema)}</p>` : ''}${v.w ? `<p class="bigmsg sm">Era <b>${v.w}</b></p>` : ''}${v.play ? `<div class="termo">${range(6).map(row).join('')}</div>` : ''}<div class="tmini">${v.oth.map(([p, r]) => `<div>${r.map(m => `<p>${[...m].map(c => `<i class="${c}"></i>`).join('')}</p>`).join('')}<small>${esc(api.name(p))}</small></div>`).join('')}</div>${v.play && !v.done && !v.w ? kb(c => best[c] || '', false, `<button class="key wide" ${ui({ key: 'ok' })}>ENTER</button>|<button class="key wide" ${ui({ key: 'del' })} aria-label="apagar">⌫</button>`) : ''}`;
   },
   ui(m, api, v) { const L = api.L; if (v.done) return; L.t ||= ''; if (m.key === 'del') L.t = L.t.slice(0, -1); else if (m.key === 'ok') { if (L.t.length < 5) return api.toast('Faltam letras'); api.act({ w: L.t }); L.t = ''; } else if (L.t.length < 5) L.t += m.key; },
   key(k, api, v) { if (/^[a-zç]$/i.test(k)) termo.ui({ key: letters(k)[0] }, api, v); else if (k === 'Enter') termo.ui({ key: 'ok' }, api, v); else if (k === 'Backspace') termo.ui({ key: 'del' }, api, v); else return; return true; },

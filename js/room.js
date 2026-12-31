@@ -1,7 +1,7 @@
 // Sala: o aparelho do anfitrião guarda o estado e valida as jogadas; cada convidado recebe só o que pode ver.
-import { openBus, ticker } from './net.js?v=20261231191250';
-import { GAMES } from './games/index.js?v=20261231191250';
-import { defaults, award, dropFrom, norm } from './util.js?v=20261231191250';
+import { openBus, ticker } from './net.js?v=20261231191456';
+import { GAMES } from './games/index.js?v=20261231191456';
+import { defaults, award, dropFrom, norm } from './util.js?v=20261231191456';
 const rid = (n = 10) => [...crypto.getRandomValues(new Uint8Array(n))].map(x => 'abcdefghijkmnpqrstuvwxyz23456789'[x % 32]).join('');
 export const newCode = () => rid(6).toUpperCase();
 export const store = {
