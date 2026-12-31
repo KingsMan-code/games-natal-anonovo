@@ -1,7 +1,7 @@
-import desenho from './desenho.js?v=20261231183842';
-import cartas from './cartas.js?v=20261231183842';
-import tabuleiro from './tabuleiro.js?v=20261231183842';
-import palavras from './palavras.js?v=20261231183842';
-import festa from './festa.js?v=20261231183842';
+import desenho from './desenho.js?v=20261231184236';
+import cartas from './cartas.js?v=20261231184236';
+import tabuleiro from './tabuleiro.js?v=20261231184236';
+import palavras from './palavras.js?v=20261231184236';
+import festa from './festa.js?v=20261231184236';
 export const LIST = [...desenho, ...cartas, ...tabuleiro, ...palavras, ...festa];
 export const GAMES = Object.fromEntries(LIST.map(g => [g.id, g]));
