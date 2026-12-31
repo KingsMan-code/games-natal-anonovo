@@ -1,5 +1,5 @@
-import { act, ui, rnd, pick, shuffle, range, zero, top, after, finish, NOT, esc } from '../util.js?v=20261231185049';
-import { buildCards, mix, DEF_CARDS } from '../data/cards.js?v=20261231185049';
+import { act, ui, rnd, pick, shuffle, range, zero, top, after, finish, NOT, esc } from '../util.js?v=20261231185256';
+import { buildCards, mix, DEF_CARDS } from '../data/cards.js?v=20261231185256';
 
 // ── Um! (estilo UNO) ── carta: cor + valor. s=pular r=inverter d=+2 w=coringa f=+4
 const COL = { r: 'Vermelho', y: 'Amarelo', g: 'Verde', b: 'Azul' }, SY = { s: '⊘', r: '⇄', d: '+2', w: '★', f: '+4' };
@@ -109,8 +109,8 @@ const truco = {
 };
 
 // ── Memória ──
-// verso das cartas: verde, losango amarelo e círculo azul
-const VERSO = '<svg class="verso" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" fill="#009739"/><path d="M20 4.500 36 20 20 35.500 4 20z" fill="#fedd00"/><circle cx="20" cy="20" r="7.800" fill="#1c3f94"/><path d="M12.500 18.200c5.500-.9 11 .8 14.700 4.500" fill="none" stroke="#fff" stroke-width="1.700"/></svg>';
+// verso das cartas: brasão da Família Porto
+const VERSO = '<svg class="verso" viewBox="0 0 60 60" aria-hidden="true"><rect width="60" height="60" fill="#14284f"/><path d="M0 15 15 0M0 30 30 0M0 45 45 0M0 60 60 0M15 60 60 15M30 60 60 30M45 60 60 45M45 0 60 15M30 0 60 30M15 0 60 45M0 0 60 60M0 15 45 60M0 30 30 60M0 45 15 60" stroke="#274275" stroke-width=".8"/><rect x="3.500" y="3.500" width="53" height="53" rx="6" fill="none" stroke="#e9b949" stroke-width="1.600"/><circle cx="30" cy="26" r="18.500" fill="#0d1c3a" stroke="#e9b949" stroke-width="1.600"/><circle cx="30" cy="26" r="16" fill="none" stroke="#e9b949" stroke-width=".5"/><text x="30.500" y="36.300" text-anchor="middle" font-family="Georgia,\'Times New Roman\',serif" font-weight="700" font-size="29" fill="#f6cf6a">P</text><path d="M5.500 45.500h49v8h-49l2.500-4z" fill="#e9b949"/><text x="30.800" y="51.500" text-anchor="middle" font-family="Nunito,Arial,sans-serif" font-weight="900" font-size="5.400" textLength="41" lengthAdjust="spacingAndGlyphs" fill="#14284f">FAMÍLIA PORTO</text></svg>'
 const memoria = {
   id: 'memoria',
   drop(s, pid, ctx, was) { if (was) { s.up = []; s.wait = 0; } }, name: 'Memória', emoji: '🧠', cat: 'Rapidinhos', min: 1, max: 8, desc: 'Ache os pares. Dá para usar as fotos da turma!', rules: 'Vire duas cartas. Se formarem par, você marca ponto e joga de novo. As fotos do álbum entram primeiro.',
