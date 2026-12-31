@@ -1,11 +1,11 @@
-import { Host, Guest, openBoard, newCode, store, MAXP } from './room.js?v=20261231191611';
-import { dragging } from './drag.js?v=20261231191611';
-import { LIST, GAMES } from './games/index.js?v=20261231191611';
-import { PACKS, buildCards } from './data/cards.js?v=20261231191611';
-import { esc, ui, ranking } from './util.js?v=20261231191611';
-import { padHTML, mountPad, draw } from './pad.js?v=20261231191611';
-import qrcode from '../vendor/qrcode.js?v=20261231191611';
-const VERSION = '20261231191611';
+import { Host, Guest, openBoard, newCode, store, MAXP } from './room.js?v=20261231191752';
+import { dragging } from './drag.js?v=20261231191752';
+import { LIST, GAMES, REV } from './games/index.js?v=20261231191752';
+import { PACKS, buildCards } from './data/cards.js?v=20261231191752';
+import { esc, ui, ranking } from './util.js?v=20261231191752';
+import { padHTML, mountPad, draw } from './pad.js?v=20261231191752';
+import qrcode from '../vendor/qrcode.js?v=20261231191752';
+const VERSION = '20261231191752';
 // se o navegador abriu uma cópia antiga, busca a nova sozinho (uma vez só por versão)
 async function fresh() {
   try { const { v } = await (await fetch('versao.json?' + Date.now(), { cache: 'no-store' })).json(); if (!/^\w+$/.test(v) || v === VERSION || new URLSearchParams(location.search).get('v') === v) return; if (S?.isHost && S.view && !S.view.v.over) return; location.replace(location.pathname + '?v=' + v + location.hash); } catch {}
@@ -51,11 +51,11 @@ const api = {
 // aberto no localhost, o convite aponta para o site publicado: a sala é a mesma nos dois endereços
 const SITE = /^(localhost|127\.|\[::1\])/.test(location.hostname) ? 'https://kingsman-code.github.io/games-natal-anonovo/' : location.origin + location.pathname;
 const link = () => SITE + '#sala=' + S.room.code;
-const home = () => `<main class="home"><header class="hero"><div class="tiles" aria-hidden="true"><i>♞</i><i>🎨</i><i>🃏</i><i>🎲</i></div><h1>Mesa da<br>Família</h1><p>${LIST.length} jogos para a turma toda. Sem cadastro: é entrar na sala e jogar.</p></header>
+const home = () => `<main class="home"><header class="hero"><div class="tiles" aria-hidden="true"><i>♞</i><i>🎨</i><i>🃏</i><i>🎲</i></div><h1>Mesa da<br>Família</h1><p>${REV.length} jogos para a turma toda. Sem cadastro: é entrar na sala e jogar.</p></header>
 <section class="panel">${code ? `<p class="note">Chamaram você para uma sala. Ponha o nome e entre.</p>` : ''}
 <label class="fld">Seu nome<input id="nm" maxlength="18" value="${esc(prof.name)}" placeholder="Como te chamam?" autocomplete="nickname"></label>${avPick()}
 ${code ? `<button class="btn pri big full" data-do="join">Entrar na sala</button><button class="btn full" data-do="nocode">Ver todas as salas</button>` : `${openRooms()}<button class="btn ${liveRooms().length ? '' : 'pri'} big full" data-do="create">Criar uma sala</button>${store.get('last') && !liveRooms().some(r => r.code === store.get('last')) ? '<button class="btn full" data-do="resume">Voltar para a sala que eu criei</button>' : ''}`}</section>
-${code ? '' : `<section class="panel invite site"><div>${qr(SITE)}</div><div><h2>QR do site</h2><p>Mostre na TV ou no celular. Quem apontar a câmera cai aqui, vê as salas abertas e escolhe em qual entrar.</p></div></section>`}<section class="shelf"><h2>Na prateleira</h2><div>${LIST.map(g => `<span>${g.emoji} ${esc(g.name)}</span>`).join('')}</div></section></main>`;
+${code ? '' : `<section class="panel invite site"><div>${qr(SITE)}</div><div><h2>QR do site</h2><p>Mostre na TV ou no celular. Quem apontar a câmera cai aqui, vê as salas abertas e escolhe em qual entrar.</p></div></section>`}<section class="shelf"><h2>Na prateleira</h2><div>${LIST.filter(rev).map(g => `<span>${g.emoji} ${esc(g.name)}</span>`).join('')}</div></section></main>`;
 const liveRooms = () => Object.values(rooms).filter(x => Date.now() - x.at < 16000);
 const openRooms = () => { const r = liveRooms(); return `<h2>Escolha a sala</h2>${r.length ? `<div class="rooms">${r.map(x => `<button data-do="room:${x.code}" data-k="r${x.code}"><b>Sala de ${esc(x.name)}</b><small>${x.n} ${x.n === 1 ? 'pessoa' : 'pessoas'} · ${GAMES[x.g] ? 'jogando ' + esc(GAMES[x.g].name) : 'escolhendo o jogo'}</small><em>Entrar</em></button>`).join('')}</div>` : '<p class="note">Nenhuma sala aberta ainda. Quando alguém criar, ela aparece aqui sozinha.</p>'}`; };
 const avPick = () => `<div class="avpick" role="group" aria-label="Seu avatar"><label class="avb ${/^data:/.test(prof.av) ? 'on' : ''}" title="Usar minha foto">${/^data:/.test(prof.av) ? avh(prof.av) : '📷'}<input type="file" accept="image/*" data-file="av" hidden></label>${AV.map(a => `<button type="button" class="avb ${prof.av === a ? 'on' : ''}" data-av="${a}">${a}</button>`).join('')}</div>`;
@@ -63,14 +63,14 @@ const here = () => S.room.players.filter(p => !p.left && !p.paper);
 const roomName = () => 'Sala de ' + (player(S.room.hostId)?.name || '?');
 const bar = () => { const r = S.room, off = !up ? 'Reconectando…' : S.lost ? 'Anfitrião sem sinal…' : ''; return `<header class="bar"><button class="logo" data-do="sheet:room">${esc(roomName())}</button><div class="ppl">${here().slice(0, 7).map(p => `<span class="${p.on ? '' : 'off'}" title="${esc(p.name)}">${avh(p.av)}</span>`).join('')}${here().length > 7 ? `<small>+${here().length - 7}</small>` : ''}</div><button class="btn sm" data-do="sheet:rank" aria-label="Ranking da noite">🏆</button><button class="btn sm" data-do="sheet:album" aria-label="Fotos da turma">📷</button><button class="btn sm" data-do="sheet:room">Convidar</button></header>${off ? `<p class="warn">${off}</p>` : ''}`; };
 // jogos que a turma já testou e aprovou: ganham estrela, aba própria e vêm primeiro (acrescente o id aqui)
-const REV = ['imagem', 'mimica', 'telefone', 'ludo', 'velha', 'xadrez', 'damas', 'um', 'domino', 'forca', 'memoria', 'codigo', 'impostor', 'stop', 'provavel'], REVT = '⭐ Revisados', rev = x => REV.includes(x.id);
+const rev = x => REV.includes(x.id);
 const lobby = () => {
-  const r = S.room, g = GAMES[r.gameId]; if (g) return setup(g); const cats = ['Todos', REVT, ...new Set(LIST.map(g => g.cat))];
+  const r = S.room, g = GAMES[r.gameId]; if (g) return setup(g); const cats = ['Todos', ...new Set(LIST.filter(rev).map(g => g.cat))];
   const last = store.get('n:' + r.code, 0);
   return `<main class="lobby">${here().length < 2 ? `<section class="panel invite"><div>${qr()}</div><div><h2>Chame a turma</h2><p>Aponte a câmera do celular para o QR ou mande o link. Quem abrir o site também vê esta sala na lista.</p><button class="btn pri" data-do="share">Mandar o link</button></div></section>` : ''}
   <h2>${S.isHost ? 'O que vamos jogar?' : 'O anfitrião está escolhendo o jogo'}</h2>${S.isHost ? '' : '<p>Toque num jogo para ver as regras e pedir para jogar. Aproveite e coloque fotos no álbum: elas viram cartas.</p>'}
   <nav class="tabs">${cats.map(c => `<button class="${cat === c ? 'on' : ''}" data-do="cat:${esc(c)}">${esc(c)}</button>`).join('')}</nav>
-  <div class="games">${LIST.filter(x => cat === 'Todos' || (cat === REVT ? rev(x) : x.cat === cat)).sort((a, b) => rev(b) - rev(a)).map(x => `<button class="box k${LIST.indexOf(x) % 6}" ${S.isHost ? `data-do="pick:${x.id}"` : `data-do="rules:${x.id}"`}>${rev(x) ? '<span class="star" title="Já revisado" aria-label="já revisado">⭐</span>' : ''}<span class="em">${x.emoji}</span><b>${esc(x.name)}</b><small>${esc(x.desc)}</small><em>${x.min === x.max ? x.min : x.min + ' a ' + x.max} ${x.max === 1 ? 'pessoa' : 'pessoas'}</em>${wants(x.id)}</button>`).join('')}</div></main>`;
+  <div class="games">${LIST.filter(x => rev(x) && (cat === 'Todos' || x.cat === cat)).map(x => `<button class="box k${LIST.indexOf(x) % 6}" ${S.isHost ? `data-do="pick:${x.id}"` : `data-do="rules:${x.id}"`}><span class="star" title="Já revisado" aria-label="já revisado">⭐</span><span class="em">${x.emoji}</span><b>${esc(x.name)}</b><small>${esc(x.desc)}</small><em>${x.min === x.max ? x.min : x.min + ' a ' + x.max} ${x.max === 1 ? 'pessoa' : 'pessoas'}</em>${wants(x.id)}</button>`).join('')}</div></main>`;
 };
 const wants = id => { const w = S.room.players.filter(p => p.want === id); return w.length ? `<span class="wants">${w.slice(0, 5).map(p => avh(p.av)).join('')} quer${w.length > 1 ? 'em' : ''} jogar</span>` : ''; };
 const setup = g => {
