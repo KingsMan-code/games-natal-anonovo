@@ -1,11 +1,11 @@
-import { Host, Guest, openBoard, newCode, store, MAXP } from './room.js?v=20261231191456';
-import { dragging } from './drag.js?v=20261231191456';
-import { LIST, GAMES } from './games/index.js?v=20261231191456';
-import { PACKS, buildCards } from './data/cards.js?v=20261231191456';
-import { esc, ui, ranking } from './util.js?v=20261231191456';
-import { padHTML, mountPad, draw } from './pad.js?v=20261231191456';
-import qrcode from '../vendor/qrcode.js?v=20261231191456';
-const VERSION = '20261231191456';
+import { Host, Guest, openBoard, newCode, store, MAXP } from './room.js?v=20261231191611';
+import { dragging } from './drag.js?v=20261231191611';
+import { LIST, GAMES } from './games/index.js?v=20261231191611';
+import { PACKS, buildCards } from './data/cards.js?v=20261231191611';
+import { esc, ui, ranking } from './util.js?v=20261231191611';
+import { padHTML, mountPad, draw } from './pad.js?v=20261231191611';
+import qrcode from '../vendor/qrcode.js?v=20261231191611';
+const VERSION = '20261231191611';
 // se o navegador abriu uma cópia antiga, busca a nova sozinho (uma vez só por versão)
 async function fresh() {
   try { const { v } = await (await fetch('versao.json?' + Date.now(), { cache: 'no-store' })).json(); if (!/^\w+$/.test(v) || v === VERSION || new URLSearchParams(location.search).get('v') === v) return; if (S?.isHost && S.view && !S.view.v.over) return; location.replace(location.pathname + '?v=' + v + location.hash); } catch {}
@@ -63,7 +63,7 @@ const here = () => S.room.players.filter(p => !p.left && !p.paper);
 const roomName = () => 'Sala de ' + (player(S.room.hostId)?.name || '?');
 const bar = () => { const r = S.room, off = !up ? 'Reconectando…' : S.lost ? 'Anfitrião sem sinal…' : ''; return `<header class="bar"><button class="logo" data-do="sheet:room">${esc(roomName())}</button><div class="ppl">${here().slice(0, 7).map(p => `<span class="${p.on ? '' : 'off'}" title="${esc(p.name)}">${avh(p.av)}</span>`).join('')}${here().length > 7 ? `<small>+${here().length - 7}</small>` : ''}</div><button class="btn sm" data-do="sheet:rank" aria-label="Ranking da noite">🏆</button><button class="btn sm" data-do="sheet:album" aria-label="Fotos da turma">📷</button><button class="btn sm" data-do="sheet:room">Convidar</button></header>${off ? `<p class="warn">${off}</p>` : ''}`; };
 // jogos que a turma já testou e aprovou: ganham estrela, aba própria e vêm primeiro (acrescente o id aqui)
-const REV = ['imagem', 'mimica', 'telefone', 'ludo', 'velha', 'xadrez', 'damas', 'um', 'domino', 'forca', 'memoria', 'codigo', 'impostor', 'stop'], REVT = '⭐ Revisados', rev = x => REV.includes(x.id);
+const REV = ['imagem', 'mimica', 'telefone', 'ludo', 'velha', 'xadrez', 'damas', 'um', 'domino', 'forca', 'memoria', 'codigo', 'impostor', 'stop', 'provavel'], REVT = '⭐ Revisados', rev = x => REV.includes(x.id);
 const lobby = () => {
   const r = S.room, g = GAMES[r.gameId]; if (g) return setup(g); const cats = ['Todos', REVT, ...new Set(LIST.map(g => g.cat))];
   const last = store.get('n:' + r.code, 0);
