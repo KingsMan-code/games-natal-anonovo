@@ -1,5 +1,5 @@
-import { Chess } from '../../vendor/chess.js?v=20261231185609';
-import { act, ui, rnd, pick, shuffle, range, zero, top, after, finish, NOT, esc } from '../util.js?v=20261231185609';
+import { Chess } from '../../vendor/chess.js?v=20261231185931';
+import { act, ui, rnd, pick, shuffle, range, zero, top, after, finish, NOT, esc } from '../util.js?v=20261231185931';
 const other = (s, p) => s.order.find(x => x !== p);
 const duel = (ctx, o) => { const order = shuffle(ctx.players); return { order, turn: order[0], ...o }; };
 
