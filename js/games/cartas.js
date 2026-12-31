@@ -47,6 +47,32 @@ const PIP = [[], [4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3
 const half = n => `<span class="hf">${range(9).map(i => `<i class="${PIP[n].includes(i) ? 'p' : ''}"></i>`).join('')}</span>`;
 const tile = ([a, b], at = '', cls = '') => `<button class="dom ${cls}" ${at} aria-label="peça ${a} ${b}">${half(a)}${half(b)}</button>`;
 const domFit = (s, t) => { if (!s.line.length) return ['r']; const l = s.line[0][0], r = s.line.at(-1)[1], o = []; if (t.includes(l)) o.push('l'); if (t.includes(r)) o.push('r'); return o; };
+// A corrente nasce no meio da mesa e cresce para os dois lados: a ponta direita serpenteia para baixo e a esquerda para cima,
+// então nenhuma peça já jogada muda de lugar. Medida: 1 = meia peça. Cada peça vem como [lado de dentro, lado de fora].
+const domArm = (ts, x, lim, dir, sy) => {
+  let y = 0, turn = false, first = false; const out = [];
+  for (const t of ts) {
+    if (turn) { out.push({ t, x: x - dir * .5, y: y + sy * 1.5, a: sy * 90, w: 1, h: 2 }); y += sy * 3; dir = -dir; turn = false; first = true; continue; }
+    // carroça atravessa, menos na curva, onde fica no sentido da corrente para a emenda não sobrar
+    const cross = t[0] === t[1] && !first && lim - x * dir >= 3, w = cross ? 1 : 2;
+    out.push({ t, x: x + dir * w / 2, y, a: (dir > 0 ? 0 : 180) + (cross ? 90 : 0), w, h: cross ? 2 : 1 });
+    x += dir * w; first = false; turn = lim - x * dir < 2;
+  }
+  return out;
+};
+export const domPath = (line, at, lim) => {
+  const S = ['?', '!'], s = line[at]; if (!s) return { tiles: [[], []], end: { r: { x: 0, y: 0, w: 2, h: 1 } } }; const d = s[0] === s[1], e = d ? .5 : 1;
+  const r = domArm([...line.slice(at + 1), S], e, lim, 1, 1), l = domArm([...line.slice(0, at).reverse().map(([a, b]) => [b, a]), S], -e, lim, -1, -1), end = { l: l.pop(), r: r.pop() };
+  return { tiles: [[{ t: s, x: 0, y: 0, a: d ? 90 : 0, w: d ? 1 : 2, h: d ? 2 : 1 }, ...r], l], end };
+};
+const domPips = (n, cx) => PIP[n].map(i => `<circle cx="${(cx + ((i / 3 | 0) - 1) * .27).toFixed(2)}" cy="${((i % 3 - 1) * .27).toFixed(2)}" r=".105"/>`).join('');
+const domPiece = p => `<g transform="translate(${p.x} ${p.y})"><g class="pd"><rect class="sm" x="${-p.w / 2 + .03}" y="${-p.h / 2 + .13}" width="${p.w - .06}" height="${p.h - .06}" rx=".17"/><g transform="rotate(${p.a})"><rect class="fc" x="-.97" y="-.47" width="1.94" height=".94" rx=".17"/><path d="M0-.36V.36"/>${domPips(p.t[0], -.5)}${domPips(p.t[1], .5)}</g></g></g>`;
+const domTable = (v, pick) => {
+  const lim = (globalThis.innerWidth || 1000) < 700 ? 6 : 10, { tiles, end } = domPath(v.line, v.at || 0, lim), all = [...tiles.flat(), ...Object.values(end)];
+  const y0 = Math.min(-3.5, ...all.map(p => p.y - p.h / 2 - .3)), y1 = Math.max(3.5, ...all.map(p => p.y + p.h / 2 + .4)), W = lim * 2 + .6;
+  const slot = (k, p) => `<g class="ponta p${k} ${pick || !v.line.length ? 'on' : ''}" data-ponta="${k}" ${pick ? ui({ e: k }) + ' role="button"' : ''} transform="translate(${p.x} ${p.y})"><rect class="toque" x="${-p.w / 2 - .4}" y="${-p.h / 2 - .4}" width="${p.w + .8}" height="${p.h + .8}"/><rect class="vaga" x="${-p.w / 2 + .08}" y="${-p.h / 2 + .08}" width="${p.w - .16}" height="${p.h - .16}" rx=".17"/></g>`;
+  return `<svg viewBox="${-W / 2} ${y0} ${W} ${y1 - y0}" role="group" aria-label="${v.line.length ? 'Mesa: ' + v.line.map(t => t.join('-')).join(', ') : 'Mesa vazia'}">${tiles.map(g => `<g>${g.map(domPiece).join('')}</g>`).join('')}${Object.keys(end).map(k => slot(k, end[k])).join('')}</svg>`;
+};
 const domino = {
   id: 'domino',
   drop(s) { s.pass = 0; }, name: 'Dominó', emoji: '⚅', cat: 'Cartas', min: 2, max: 4, desc: 'O de sempre, com compra do monte.', rules: 'Encaixe uma peça numa das pontas. Sem jogada, compre até conseguir ou passe quando o monte acabar. Ganha quem bater. Se o jogo fechar, ganha quem tiver menos pontos na mão.',
@@ -56,17 +82,17 @@ const domino = {
     if (a.t === 'draw') { if (can) return 'Você tem peça para jogar'; if (!s.stock.length) return 'O monte acabou: passe'; h.push(s.stock.pop()); s.msg = `${ctx.name(pid)} comprou`; return; }
     if (a.t === 'pass') { if (can) return 'Você tem peça para jogar'; if (s.stock.length) return 'Compre do monte'; s.msg = `${ctx.name(pid)} passou`; s.turn = after(s, pid); if (++s.pass >= s.order.length) { const sum = Object.fromEntries(s.order.map(p => [p, s.hand[p].flat().reduce((x, y) => x + y, 0)])), m = Math.min(...Object.values(sum)); s.score = sum; finish(s, s.order.filter(p => sum[p] === m), `Jogo fechado: menor mão com ${m} pontos`); } return; }
     const i = h.findIndex(t => t.join() === String(a.p)); if (i < 0) return 'Você não tem essa peça'; const f = domFit(s, h[i]); if (!f.includes(a.e)) return 'Não encaixa'; let [x, y] = h.splice(i, 1)[0];
-    if (!s.line.length) s.line.push([x, y]); else if (a.e === 'l') { if (y !== s.line[0][0]) [x, y] = [y, x]; s.line.unshift([x, y]); } else { if (x !== s.line.at(-1)[1]) [x, y] = [y, x]; s.line.push([x, y]); }
+    if (!s.line.length) s.line.push([x, y]); else if (a.e === 'l') { if (y !== s.line[0][0]) [x, y] = [y, x]; s.line.unshift([x, y]); s.at = (s.at || 0) + 1; } else { if (x !== s.line.at(-1)[1]) [x, y] = [y, x]; s.line.push([x, y]); }
     s.pass = 0; s.msg = ''; if (!h.length) return finish(s, [pid], 'Bateu!'); s.turn = after(s, pid);
   },
-  view: (s, pid) => ({ order: s.order, line: s.line, stock: s.stock.length, cnt: Object.fromEntries(s.order.map(p => [p, s.hand[p].length])), hand: s.hand[pid] || [], fit: (s.hand[pid] || []).map(t => s.turn === pid ? domFit(s, t) : []), all: s.over ? s.hand : null }),
+  view: (s, pid) => ({ order: s.order, line: s.line, at: s.at || 0, stock: s.stock.length, cnt: Object.fromEntries(s.order.map(p => [p, s.hand[p].length])), hand: s.hand[pid] || [], fit: (s.hand[pid] || []).map(t => s.turn === pid ? domFit(s, t) : []), all: s.over ? s.hand : null }),
   auto(s, pid) { if (s.turn !== pid) return; const h = [...s.hand[pid]].sort((a, b) => b[0] + b[1] - a[0] - a[1]), t = h.find(t => domFit(s, t).length); return t ? { t: 'play', p: t, e: domFit(s, t)[0] } : { t: s.stock.length ? 'draw' : 'pass' }; },
   render(v, api) {
     const my = v.turn === api.me, L = api.L, can = v.fit.some(f => f.length); if (!my) L.p = null;
     return `<div class="seats">${v.order.map(p => `<span class="seat ${v.turn === p ? 'on' : ''}">${api.av(p)} ${esc(api.name(p))} <b>${v.cnt[p]}</b></span>`).join('')}<span class="seat">Monte <b>${v.stock}</b></span></div>
-    <div class="domline">${v.line.length ? v.line.map(t => tile(t, 'disabled', t[0] === t[1] ? 'dbl' : '')).join('') : '<p class="note">A mesa está vazia. Quem começa joga qualquer peça.</p>'}</div>
-    ${L.p ? `<div class="row">Em qual ponta? <button class="btn" ${ui({ e: 'l' })}>← Esquerda (${v.line[0][0]})</button><button class="btn" ${ui({ e: 'r' })}>Direita (${v.line.at(-1)[1]}) →</button></div>` : ''}
-    <div class="hand doms">${v.hand.map((t, i) => tile(t, v.fit[i].length === 1 ? act({ t: 'play', p: t, e: v.fit[i][0] }) : ui({ p: t, k: v.fit[i].length }), 'up ' + (my ? v.fit[i].length ? 'ok' : 'no' : ''))).join('')}</div>
+    <div class="dommesa" data-drop="dom">${domTable(v, L.p)}${v.line.length ? '' : '<p class="note">A mesa está vazia. Quem começa joga qualquer peça.</p>'}</div>
+    ${L.p ? `<div class="row">Em qual ponta? <button class="btn pl" ${ui({ e: 'l' })}>Amarela (${v.line[0][0]})</button><button class="btn pr" ${ui({ e: 'r' })}>Azul (${v.line.at(-1)[1]})</button></div>` : ''}
+    <div class="hand mao doms"><small>${my ? can ? 'Toque na peça ou arraste até a mesa' : 'Nenhuma peça encaixa' : 'Sua mão'}</small>${v.hand.map((t, i) => tile(t, (my ? `data-drag="dom" ${v.fit[i].length ? `data-pontas="${esc(JSON.stringify(Object.fromEntries(v.fit[i].map(e => [e, { t: 'play', p: t, e }]))))}"` : ''} ` : '') + (v.fit[i].length === 1 ? act({ t: 'play', p: t, e: v.fit[i][0] }) : ui({ p: t, k: v.fit[i].length })), 'up ' + (L.p && L.p.join() === t.join() ? 'pego ' : '') + (my ? v.fit[i].length ? 'ok' : 'no' : ''))).join('')}</div>
     ${my && !can ? `<div class="row"><button class="btn pri big" ${act({ t: v.stock ? 'draw' : 'pass' })}>${v.stock ? 'Comprar peça' : 'Passar'}</button></div>` : ''}`;
   },
   ui(m, api) { if (m.p) { if (m.k) api.L.p = m.p; else api.toast('Essa peça não encaixa agora'); } else { api.act({ t: 'play', p: api.L.p, e: m.e }); api.L.p = null; } },
