@@ -1,7 +1,7 @@
 // Sala: o aparelho do anfitrião guarda o estado e valida as jogadas; cada convidado recebe só o que pode ver.
-import { openBus, ticker } from './net.js';
-import { GAMES } from './games/index.js';
-import { defaults, award } from './util.js';
+import { openBus, ticker } from './net.js?v=20261231171622';
+import { GAMES } from './games/index.js?v=20261231171622';
+import { defaults, award } from './util.js?v=20261231171622';
 const rid = (n = 10) => [...crypto.getRandomValues(new Uint8Array(n))].map(x => 'abcdefghijkmnpqrstuvwxyz23456789'[x % 32]).join('');
 export const newCode = () => rid(6).toUpperCase();
 export const store = {
@@ -46,6 +46,7 @@ export class Host extends Base {
   async open(code, prof) {
     const old = store.get('host:' + code);
     const n = Date.now();
+    if (old?.gameId === 'ludo' && old.state && !old.state.base6) { old.state = null; old.gid = 0; } // partida salva com a regra antiga
     if (old) { this.d = old; this.me = old.hostId; for (const p of old.photos) { const x = store.get('ph:' + p.id); if (x) this.photos[p.id] = x; } old.photos = old.photos.filter(p => this.photos[p.id]); this.profile(prof); }
     else { this.me = 'p1'; this.d = { code, hostId: 'p1', seq: 1, players: [{ id: 'p1', name: cut(prof.name, 18), av: okAv(prof.av), on: true, wins: 0 }], photos: [], hist: [], gameId: null, opts: {}, sel: ['p1'], state: null, gid: 0 }; }
     this.d.hist ||= []; this.rv = n; this.n = n; this.sent = {}; this.acks = {}; this.botAt = 0; this.seen = {};
@@ -79,9 +80,11 @@ export class Host extends Base {
     if (topic !== 'h' || typeof m.token !== 'string' || m.token.length < 12) return;
     let p = this.d.players.find(x => x.token === m.token);
     if (m.t === 'hello') {
+      // voltou por outro navegador ou aba anônima: reassume o lugar (e os pontos) de quem tinha o mesmo nome e está sem sinal
+      if (!p) { p = this.d.players.find(x => !x.on && !x.bot && x.id !== this.me && x.name.toLowerCase() === cut(m.name, 18).toLowerCase()); if (p) { p.token = m.token; delete p.paper; delete this.sent[p.id]; this.acks[p.id] = []; if (!this.d.state) this.seat(p.id); this.views(); } }
       if (!p) {
         if (this.d.players.length >= 24) return this.bus.send('c/' + m.token, { t: 'no', why: 'A sala está cheia (24 pessoas).' });
-        p = { id: 'p' + ++this.d.seq, token: m.token, wins: 0 }; this.d.players.push(p); if (!this.d.state && this.d.sel.length < (GAMES[this.d.gameId]?.max ?? 24)) this.d.sel.push(p.id);
+        p = { id: 'p' + ++this.d.seq, token: m.token, wins: 0 }; this.d.players.push(p); if (!this.d.state) this.seat(p.id);
         this.cb.toast(cut(m.name, 18) + ' entrou na sala');
         const g = GAMES[this.d.gameId]; if (this.d.state && !this.d.state.over && g?.join) { this.d.sel.push(p.id); g.join(this.d.state, p.id, this.ctx()); }
       }
@@ -90,7 +93,7 @@ export class Host extends Base {
       this.bus.send('c/' + p.token, { t: 'you', id: p.id }); this.push(true); this.sendView(p); return;
     }
     if (!p) return this.bus.send('c/' + m.token, { t: 'who' });
-    this.seen[p.id] = Date.now(); if (!p.on) { p.on = true; this.push(true); }
+    this.seen[p.id] = Date.now(); if (!p.on) { p.on = true; if (!this.d.state) this.seat(p.id); this.push(true); }
     if (m.t === 'ping') { if (m.rv !== this.rv) this.bus.send('c/' + p.token, { t: 'room', room: this.room }); if (m.n !== this.sent[p.id]?.n) this.sendView(p); }
     else if (m.t === 'act') {
       const a = this.acks[p.id] ||= []; let err;
@@ -102,8 +105,12 @@ export class Host extends Base {
     else if (m.t === 'want') this.want(m.g, p.id);
     else if (m.t === 'photodel') this.delPhoto(m.id, p.id);
     else if (m.t === 'photoreq') { for (const id of (m.ids || []).slice(0, 5)) if (this.photos[id]) this.bus.send('c/' + p.token, { t: 'photo', id, data: this.photos[id] }); }
-    else if (m.t === 'bye') { p.on = false; this.push(true); }
+    else if (m.t === 'bye') { p.on = false; this.tidy(); this.push(true); }
   }
+  // na sala de espera, só quem está com sinal ocupa vaga
+  here(id) { return this.d.players.some(p => p.id === id && (p.on || p.bot)); }
+  tidy() { if (!this.d.state) this.d.sel = this.d.sel.filter(id => this.here(id)); }
+  seat(id) { this.d.sel = this.d.sel.filter(x => x === id || this.here(x)); if (!this.d.sel.includes(id) && this.d.sel.length < (GAMES[this.d.gameId]?.max ?? 24)) this.d.sel.push(id); }
   play(pid, a) {
     const g = GAMES[this.d.gameId]; if (!g || !this.d.state || this.d.state.over) return;
     const copy = structuredClone(this.d.state); let err;
@@ -123,7 +130,7 @@ export class Host extends Base {
     const now = Date.now(); this.bus.ping();
     if (now - (this.lh || 0) > 4000) { this.lh = now; this.hb(); this.board?.ping(); this.announce(); }
     let ch = false; for (const p of this.d.players) if (p.token && p.on && now - (this.seen[p.id] || (this.seen[p.id] = now)) > 25000) { p.on = false; ch = true; }
-    if (ch) this.push(true);
+    if (ch) { this.tidy(); this.push(true); }
     const g = GAMES[this.d.gameId], s = this.d.state; if (!g || !s || s.over) return;
     try { if (g.tick?.(s, this.ctx())) { this.done(); this.push(); } } catch (e) { console.error(e); }
     if (now - this.botAt > 1100 && g.auto) {
@@ -147,7 +154,7 @@ export class Host extends Base {
   addPaper(name) { if (!cut(name, 18) || this.d.players.length >= 40) return; this.d.players.push({ id: 'p' + ++this.d.seq, name: cut(name, 18), av: '🙂', paper: true, on: false, wins: 0 }); this.push(true); }
   pick(id) { this.d.gameId = id; if (id) { const g = GAMES[id]; this.d.opts[id] ||= { ...defaults(g), ...store.get('opts:' + id, {}) }; const on = this.d.players.filter(p => p.on || p.bot).map(p => p.id); this.d.sel = this.d.sel.filter(x => on.includes(x)); if (this.d.sel.length < g.min) this.d.sel = on; this.d.sel = this.d.sel.slice(0, g.max); } this.push(true); }
   setOpt(k, v) { this.d.opts[this.d.gameId][k] = v; store.set('opts:' + this.d.gameId, this.d.opts[this.d.gameId]); this.push(true); }
-  toggle(id) { const g = GAMES[this.d.gameId]; if (this.d.sel.includes(id)) this.d.sel = this.d.sel.filter(x => x !== id); else if (this.d.sel.length < g.max) this.d.sel.push(id); else return this.cb.toast(`Este jogo aceita até ${g.max} pessoas`); this.push(true); }
+  toggle(id) { this.tidy(); const g = GAMES[this.d.gameId]; if (this.d.sel.includes(id)) this.d.sel = this.d.sel.filter(x => x !== id); else if (this.d.sel.length < g.max) this.d.sel.push(id); else return this.cb.toast(`Este jogo aceita até ${g.max} pessoas`); this.push(true); }
   addBot() { const g = GAMES[this.d.gameId], n = ['Robô Zé', 'Robô Bia', 'Robô Tião', 'Robô Lu', 'Robô Nina', 'Robô Beto']; const c = this.d.players.filter(p => p.bot).length; if (c >= n.length) return; const p = { id: 'p' + ++this.d.seq, name: n[c], av: '🤖', bot: true, on: true, wins: 0 }; this.d.players.push(p); if (this.d.sel.length < (g?.max ?? 24)) this.d.sel.push(p.id); this.push(true); }
   kick(id) {
     const p = this.d.players.find(x => x.id === id); if (!p || id === this.me) return;
@@ -156,13 +163,14 @@ export class Host extends Base {
     this.d.players = this.d.players.filter(x => x !== p); this.d.sel = this.d.sel.filter(x => x !== id); this.push(true);
   }
   start() {
+    this.d.sel = this.d.sel.filter(id => this.here(id)); if (this.d.state?.over) this.d.state = null;
     const g = GAMES[this.d.gameId], n = this.d.sel.length;
     if (n < g.min) return this.cb.toast(`Este jogo precisa de pelo menos ${g.min} pessoas`); if (n > g.max) return this.cb.toast(`Este jogo aceita até ${g.max} pessoas`);
     if (g.nobots && this.d.sel.some(id => this.d.players.find(p => p.id === id)?.bot)) return this.cb.toast('Este jogo é só para gente: tire os robôs');
     try { const s = g.setup(this.ctx()); if (typeof s === 'string') return this.cb.toast(s); this.d.state = s; } catch (e) { console.error(e); return this.cb.toast('Não consegui começar: confira as opções'); }
     this.d.gid = Date.now(); this.d.players.forEach(p => { p.want = ''; }); this.push(true);
   }
-  end() { this.d.state = null; this.d.gid = 0; this.push(true); }
+  end() { this.d.state = null; this.d.gid = 0; this.tidy(); this.push(true); }
   leave() { this.gone = true; this.announce(true); this.board?.close(); this.bus?.send('all', { t: 'close' }); this.stop?.(); this.bus?.close(); for (const p of this.d.photos) store.del('ph:' + p.id); clearTimeout(this.sv); store.del('host:' + this.d.code); }
 }
 

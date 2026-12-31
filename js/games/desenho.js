@@ -1,5 +1,5 @@
-import { act, esc, pick, shuffle, range, zero, top, finish, norm, near, text, NOT } from '../util.js';
-import { buildCards, mix, DEF_CARDS } from '../data/cards.js';
+import { act, esc, pick, shuffle, range, zero, top, finish, norm, near, text, NOT } from '../util.js?v=20261231171622';
+import { buildCards, mix, DEF_CARDS } from '../data/cards.js?v=20261231171622';
 const form = (o, ph, btn, max = 40) => `<form class="row say" data-form="${esc(JSON.stringify(o))}"><input name="w" maxlength="${max}" placeholder="${ph}" autocomplete="off" autocapitalize="off" enterkeyhint="send" required><button class="btn pri">${btn}</button></form>`;
 export { form };
 

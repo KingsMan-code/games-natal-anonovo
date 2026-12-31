@@ -1,5 +1,5 @@
-import { Chess } from '../../vendor/chess.js';
-import { act, ui, rnd, pick, shuffle, range, zero, top, after, finish, NOT, esc } from '../util.js';
+import { Chess } from '../../vendor/chess.js?v=20261231171622';
+import { act, ui, rnd, pick, shuffle, range, zero, top, after, finish, NOT, esc } from '../util.js?v=20261231171622';
 const other = (s, p) => s.order.find(x => x !== p);
 const duel = (ctx, o) => { const order = shuffle(ctx.players); return { order, turn: order[0], ...o }; };
 
@@ -150,7 +150,7 @@ const ludoCan = (s, pid) => range(4).filter(k => { const p = s.pc[pid][k]; retur
 const ludo = {
   id: 'ludo', name: 'Ludo', emoji: '🎲', cat: 'Tabuleiro', min: 2, max: 4, desc: 'Leve os peões para casa.', rules: 'Todos os peões começam na base. Só com 6 você tira um peão, e joga de novo. Cair em cima do adversário manda ele de volta (menos nas casas com estrela). Precisa do número exato para chegar ao centro.',
   options: [{ k: 'n', label: 'Peões para ganhar', type: 'select', ch: [[1, '1 (rápido)'], [2, '2 (médio)'], [4, '4 (completo)']], def: 2 }],
-  setup(ctx) { const order = shuffle(ctx.players), cs = order.length === 2 ? [0, 2] : [0, 1, 2, 3]; return { order, turn: order[0], n: +ctx.opts.n, col: Object.fromEntries(order.map((p, i) => [p, cs[i]])), pc: Object.fromEntries(order.map(p => [p, [-1, -1, -1, -1]])), die: 0, six: 0 }; },
+  setup(ctx) { const order = shuffle(ctx.players), cs = order.length === 2 ? [0, 2] : [0, 1, 2, 3]; return { order, base6: 1, turn: order[0], n: +ctx.opts.n, col: Object.fromEntries(order.map((p, i) => [p, cs[i]])), pc: Object.fromEntries(order.map(p => [p, [-1, -1, -1, -1]])), die: 0, six: 0 }; },
   action(s, pid, a) {
     if (s.turn !== pid) return NOT; const pass = () => { s.turn = after(s, pid); s.six = 0; };
     if (a.t === 'roll') { if (s.rolled) return 'Escolha um peão'; s.die = 1 + rnd(6); s.who = pid; s.cnt = (s.cnt || 0) + 1; s.six = s.die === 6 ? s.six + 1 : 0; if (s.six === 3) { s.msg = 'Três 6 seguidos: perdeu a vez'; return pass(); } s.msg = ''; if (ludoCan(s, pid).length) s.rolled = true; else { s.msg = s.pc[pid].every(p => p < 0) ? 'Precisa de 6 para sair da base' : 'Sem jogada'; if (s.die !== 6) pass(); } return; }

@@ -1,9 +1,14 @@
-import { Host, Guest, openBoard, newCode, store, MAXP } from './room.js';
-import { LIST, GAMES } from './games/index.js';
-import { PACKS, buildCards } from './data/cards.js';
-import { esc, ui, ranking } from './util.js';
-import { padHTML, mountPad, draw } from './pad.js';
-import qrcode from '../vendor/qrcode.js';
+import { Host, Guest, openBoard, newCode, store, MAXP } from './room.js?v=20261231171622';
+import { LIST, GAMES } from './games/index.js?v=20261231171622';
+import { PACKS, buildCards } from './data/cards.js?v=20261231171622';
+import { esc, ui, ranking } from './util.js?v=20261231171622';
+import { padHTML, mountPad, draw } from './pad.js?v=20261231171622';
+import qrcode from '../vendor/qrcode.js?v=20261231171622';
+const VERSION = '20261231171622';
+// se o navegador abriu uma cópia antiga, busca a nova sozinho (uma vez só por versão)
+async function fresh() {
+  try { const { v } = await (await fetch('versao.json?' + Date.now(), { cache: 'no-store' })).json(); if (!/^\w+$/.test(v) || v === VERSION || new URLSearchParams(location.search).get('v') === v) return; if (S?.isHost && S.view && !S.view.v.over) return; location.replace(location.pathname + '?v=' + v + location.hash); } catch {}
+}
 const $ = s => document.querySelector(s), app = $('#app');
 const AV = ['🎅', '🤶', '🦌', '⛄', '🎄', '🦃', '😎', '🤩', '🥳', '🤠', '👻', '🤡', '🦁', '🐱', '🐶', '🦊', '🐼', '🐸', '🦄', '🐙', '👽', '🧙', '👸', '⚽'];
 const prof = store.get('prof', { name: '', av: AV[Math.floor(Math.random() * AV.length)] });
@@ -134,7 +139,7 @@ let free = null;
 async function enter(K, c) { if (!prof.name) { toast('Escreva o seu nome primeiro'); $('#nm')?.focus(); return; } store.set('prof', prof); code = c; if (K === Host && !await holdHost(c)) K = Guest; up = false; S = new K(cb); const me = S; if (K === Host) store.set('last', c); history.replaceState(null, '', '#sala=' + c); paint(); try { await S.open(c, prof); } catch (e) { console.error(e); if (S === me) { toast('Este navegador não conseguiu abrir a sala. Atualize-o ou use o Chrome.'); quit(); } } awake(); }
 function quit() { const s = S; S = null; if (s) { if (s.isHost && store.get('last') === s.room?.code) store.del('last'); s.leave(); free?.(); free = null; } sheet = null; code = ''; pend = []; history.replaceState(null, '', location.pathname); paint(); }
 async function awake() { try { if (S && !document.hidden) await navigator.wakeLock?.request('screen'); } catch {} }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { S?.bus?.kick(); S?.ping?.call?.(S); awake(); change(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { S?.bus?.kick(); S?.ping?.call?.(S); awake(); change(); if (!S) fresh(); } });
 addEventListener('online', () => S?.bus?.kick());
 addEventListener('hashchange', () => { const c = fromHash(); if (c && c !== code) { if (S) return toast('Saia desta sala antes de entrar em outra'); code = c; paint(); } });
 const fromHash = () => (location.hash.match(/sala=([A-Za-z0-9]{4,8})/) || [])[1]?.toUpperCase() || '';
@@ -183,6 +188,6 @@ let dt; app.addEventListener('input', e => {
 app.addEventListener('change', e => { const t = e.target, d = t.dataset; if (d.file) { const fs = [...t.files]; t.value = ''; if (fs.length) files(d.file, fs); } else if ('pack' in d) { openPack = t.value; paint(); } else if (d.opt) S.setOpt(d.opt, d.sub ? { ...cur(d.opt), [d.sub]: t.value } : t.type === 'checkbox' ? t.checked : t.value); });
 addEventListener('keydown', e => { if (e.key === 'Escape' && sheet) { sheet = null; return paint(); } if (e.ctrlKey || e.metaKey || e.altKey || sheet || !S?.view || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return; const g = GAMES[S.room.gameId]; if (g?.key?.(e.key, api, S.view.v)) { e.preventDefault(); paint(); } });
 
-code = fromHash(); paint();
+code = fromHash(); paint(); fresh();
 if (code && prof.name && store.get('host:' + code)) enter(Host, code);
 else if (code && prof.name && store.get('tk:' + code)) enter(Guest, code);

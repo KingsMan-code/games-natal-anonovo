@@ -1,4 +1,5 @@
 // Joga todos os jogos com robôs, várias vezes, conferindo que terminam, não vazam erro e desenham a tela.
+// npm test
 import { LIST } from '../js/games/index.js';
 import { defaults, esc, norm, award, ranking } from '../js/util.js';
 import { damaMoves } from '../js/games/tabuleiro.js';
