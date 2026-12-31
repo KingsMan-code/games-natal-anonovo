@@ -1,7 +1,7 @@
-import { act, ui, esc, pick, rnd, shuffle, range, zero, top, after, finish, norm, near, text, NOT } from '../util.js?v=20261231190027';
-import { PACKS, buildCards, mix, DEF_CARDS } from '../data/cards.js?v=20261231190027';
-import { TERMO } from '../data/textos.js?v=20261231190027';
-import { form } from './desenho.js?v=20261231190027';
+import { act, ui, esc, pick, rnd, shuffle, range, zero, top, after, finish, norm, near, text, NOT } from '../util.js?v=20261231191000';
+import { PACKS, buildCards, mix, DEF_CARDS } from '../data/cards.js?v=20261231191000';
+import { TERMO } from '../data/textos.js?v=20261231191000';
+import { form } from './desenho.js?v=20261231191000';
 const letters = w => [...w.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()];
 
 // ── Stop / Adedonha ──
@@ -93,7 +93,7 @@ const codigo = {
     const t = v.team[api.me], boss = v.boss.includes(api.me), my = t === v.t, C = ['Vermelho', 'Azul'];
     return `<div class="versus">${[0, 1].map(k => `<div class="tm${k} ${v.t === k ? 'on' : ''}"><small>${C[k]}: 🕵️ ${esc(api.name(v.boss[k]))}, ${v.order.filter(p => v.team[p] === k && p !== v.boss[k]).map(p => esc(api.name(p))).join(', ')}</small><b>${v.left[k]}</b></div>`).join('')}</div>
     <p class="note">${v.clue ? `Dica: <strong>${esc(v.clue.w)} · ${v.clue.n}</strong>` : `Mestre do time ${C[v.t].toLowerCase()} pensando na dica…`}</p>
-    <div class="code">${v.cards.map((c, i) => `<button class="cc ${v.cols[i] === null ? '' : 'c' + v.cols[i]} ${v.up[i] ? 'up' : ''}" ${act({ t: 'g', i })}>${api.pic(c)}<b>${esc(c.w)}</b></button>`).join('')}</div>
+    <div class="code">${v.cards.map((c, i) => `<button class="cc ${v.cols[i] === null ? '' : 'c' + v.cols[i]} ${v.up[i] ? 'up' : ''}" ${act({ t: 'g', i })}>${api.pic(c)}<b class="${/[^\s-]{10,}/.test(c.w) ? 'lw' : ''}">${esc(c.w)}</b></button>`).join('')}</div>
     ${my && boss && !v.clue ? `<form class="row say" data-form='{"t":"clue"}'><input name="w" placeholder="Dica (uma palavra)" maxlength="24" autocomplete="off" required><input name="n" type="number" min="1" max="9" value="1" aria-label="quantas cartas"><button class="btn pri">Dar dica</button></form>` : ''}${my && !boss && v.clue ? `<div class="row"><button class="btn" ${act({ t: 'pass' })}>Encerrar a vez</button></div>` : ''}`;
   },
 };
