@@ -1,7 +1,7 @@
-import { act, ui, esc, pick, rnd, shuffle, range, zero, top, after, finish, norm, near, text, NOT } from '../util.js?v=20261231185256';
-import { buildCards, mix, DEF_CARDS } from '../data/cards.js?v=20261231185256';
-import { TERMO } from '../data/textos.js?v=20261231185256';
-import { form } from './desenho.js?v=20261231185256';
+import { act, ui, esc, pick, rnd, shuffle, range, zero, top, after, finish, norm, near, text, NOT } from '../util.js?v=20261231185333';
+import { buildCards, mix, DEF_CARDS } from '../data/cards.js?v=20261231185333';
+import { TERMO } from '../data/textos.js?v=20261231185333';
+import { form } from './desenho.js?v=20261231185333';
 const letters = w => [...w.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()];
 
 // ── Stop / Adedonha ──
