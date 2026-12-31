@@ -1,7 +1,7 @@
 // Sala: o aparelho do anfitrião guarda o estado e valida as jogadas; cada convidado recebe só o que pode ver.
-import { openBus, ticker } from './net.js?v=20261231191752';
-import { GAMES } from './games/index.js?v=20261231191752';
-import { defaults, award, dropFrom, norm } from './util.js?v=20261231191752';
+import { openBus, ticker } from './net.js?v=20261231192028';
+import { GAMES } from './games/index.js?v=20261231192028';
+import { defaults, award, dropFrom, norm } from './util.js?v=20261231192028';
 const rid = (n = 10) => [...crypto.getRandomValues(new Uint8Array(n))].map(x => 'abcdefghijkmnpqrstuvwxyz23456789'[x % 32]).join('');
 export const newCode = () => rid(6).toUpperCase();
 export const store = {
@@ -58,7 +58,7 @@ export class Host extends Base {
   announce(off) { const me = this.d.players.find(p => p.id === this.me); if (this.board) this.board.send('l', off ? { off: 1, code: this.d.code } : { code: this.d.code, name: me.name, n: this.d.players.filter(p => p.on).length, g: this.d.state ? this.d.gameId : '' }); }
   want(g, pid = this.me) { const p = this.d.players.find(x => x.id === pid); if (!p || !GAMES[g]) return; p.want = p.want === g ? '' : g; this.push(true); }
   pub() { const { state, seq, ...r } = this.d; return { ...r, rv: this.rv, players: r.players.map(({ token, ...p }) => p) }; }
-  ctx() { return { now: Date.now(), players: this.d.sel, opts: this.d.opts[this.d.gameId] || {}, photos: this.d.photos, host: this.me, name: id => this.d.players.find(p => p.id === id)?.name || '?' }; }
+  ctx() { return { now: Date.now(), players: this.d.sel, opts: { ...(GAMES[this.d.gameId] ? defaults(GAMES[this.d.gameId]) : {}), ...this.d.opts[this.d.gameId] }, photos: this.d.photos, host: this.me, name: id => this.d.players.find(p => p.id === id)?.name || '?' }; }
   push(room) {
     if (room) { this.rv = Math.max(this.rv + 1, Date.now()); this.room = this.pub(); this.bus?.send('all', { t: 'room', room: this.room }); }
     clearTimeout(this.sv); this.sv = setTimeout(() => store.set('host:' + this.d.code, this.d), 250);
@@ -163,8 +163,8 @@ export class Host extends Base {
   addScore(name, pts) { this.log(name, pts, { real: 1 }); this.push(true); }
   delScore(id) { this.d.hist = this.d.hist.filter(h => h.id !== id); this.push(true); }
   addPaper(name) { if (!cut(name, 18) || this.d.players.length >= 40) return; this.d.players.push({ id: 'p' + ++this.d.seq, name: cut(name, 18), av: '🙂', paper: true, on: false, wins: 0 }); this.push(true); }
-  pick(id) { this.d.gameId = id; if (id) { const g = GAMES[id]; this.d.opts[id] ||= { ...defaults(g), ...store.get('opts:' + id, {}) }; const on = this.d.players.filter(p => p.on || p.bot).map(p => p.id); this.d.sel = this.d.sel.filter(x => on.includes(x)); if (this.d.sel.length < g.min) this.d.sel = on; this.d.sel = this.d.sel.slice(0, g.max); } this.push(true); }
-  setOpt(k, v) { this.d.opts[this.d.gameId][k] = v; store.set('opts:' + this.d.gameId, this.d.opts[this.d.gameId]); this.push(true); }
+  pick(id) { this.d.gameId = id; if (id) { const g = GAMES[id]; this.d.opts[id] = { ...defaults(g), ...store.get('opts:' + id, {}), ...this.d.opts[id] }; const on = this.d.players.filter(p => p.on || p.bot).map(p => p.id); this.d.sel = this.d.sel.filter(x => on.includes(x)); if (this.d.sel.length < g.min) this.d.sel = on; this.d.sel = this.d.sel.slice(0, g.max); } this.push(true); }
+  setOpt(k, v) { (this.d.opts[this.d.gameId] ||= {})[k] = v; store.set('opts:' + this.d.gameId, this.d.opts[this.d.gameId]); this.push(true); }
   toggle(id) { this.tidy(); const g = GAMES[this.d.gameId]; if (this.d.sel.includes(id)) this.d.sel = this.d.sel.filter(x => x !== id); else if (this.d.sel.length < g.max) this.d.sel.push(id); else return this.cb.toast(`Este jogo aceita até ${g.max} pessoas`); this.push(true); }
   addBot() { const g = GAMES[this.d.gameId], n = ['Robô Zé', 'Robô Bia', 'Robô Tião', 'Robô Lu', 'Robô Nina', 'Robô Beto']; const c = this.d.players.filter(p => p.bot).length; if (c >= n.length) return; const p = { id: 'p' + ++this.d.seq, name: n[c], av: '🤖', bot: true, on: true, wins: 0 }; this.d.players.push(p); if (this.d.sel.length < (g?.max ?? 24)) this.d.sel.push(p.id); this.push(true); }
   kick(id) {

@@ -1,11 +1,11 @@
-import { Host, Guest, openBoard, newCode, store, MAXP } from './room.js?v=20261231191752';
-import { dragging } from './drag.js?v=20261231191752';
-import { LIST, GAMES, REV } from './games/index.js?v=20261231191752';
-import { PACKS, buildCards } from './data/cards.js?v=20261231191752';
-import { esc, ui, ranking } from './util.js?v=20261231191752';
-import { padHTML, mountPad, draw } from './pad.js?v=20261231191752';
-import qrcode from '../vendor/qrcode.js?v=20261231191752';
-const VERSION = '20261231191752';
+import { Host, Guest, openBoard, newCode, store, MAXP } from './room.js?v=20261231192028';
+import { dragging } from './drag.js?v=20261231192028';
+import { LIST, GAMES, REV, SHOW } from './games/index.js?v=20261231192028';
+import { PACKS, buildCards, packCards } from './data/cards.js?v=20261231192028';
+import { esc, ui, ranking, defaults } from './util.js?v=20261231192028';
+import { padHTML, mountPad, draw } from './pad.js?v=20261231192028';
+import qrcode from '../vendor/qrcode.js?v=20261231192028';
+const VERSION = '20261231192028';
 // se o navegador abriu uma cópia antiga, busca a nova sozinho (uma vez só por versão)
 async function fresh() {
   try { const { v } = await (await fetch('versao.json?' + Date.now(), { cache: 'no-store' })).json(); if (!/^\w+$/.test(v) || v === VERSION || new URLSearchParams(location.search).get('v') === v) return; if (S?.isHost && S.view && !S.view.v.over) return; location.replace(location.pathname + '?v=' + v + location.hash); } catch {}
@@ -51,11 +51,11 @@ const api = {
 // aberto no localhost, o convite aponta para o site publicado: a sala é a mesma nos dois endereços
 const SITE = /^(localhost|127\.|\[::1\])/.test(location.hostname) ? 'https://kingsman-code.github.io/games-natal-anonovo/' : location.origin + location.pathname;
 const link = () => SITE + '#sala=' + S.room.code;
-const home = () => `<main class="home"><header class="hero"><div class="tiles" aria-hidden="true"><i>♞</i><i>🎨</i><i>🃏</i><i>🎲</i></div><h1>Mesa da<br>Família</h1><p>${REV.length} jogos para a turma toda. Sem cadastro: é entrar na sala e jogar.</p></header>
+const home = () => `<main class="home"><header class="hero"><div class="tiles" aria-hidden="true"><i>♞</i><i>🎨</i><i>🃏</i><i>🎲</i></div><h1>Mesa da<br>Família</h1><p>${SHOW.length} jogos para a turma toda. Sem cadastro: é entrar na sala e jogar.</p></header>
 <section class="panel">${code ? `<p class="note">Chamaram você para uma sala. Ponha o nome e entre.</p>` : ''}
 <label class="fld">Seu nome<input id="nm" maxlength="18" value="${esc(prof.name)}" placeholder="Como te chamam?" autocomplete="nickname"></label>${avPick()}
 ${code ? `<button class="btn pri big full" data-do="join">Entrar na sala</button><button class="btn full" data-do="nocode">Ver todas as salas</button>` : `${openRooms()}<button class="btn ${liveRooms().length ? '' : 'pri'} big full" data-do="create">Criar uma sala</button>${store.get('last') && !liveRooms().some(r => r.code === store.get('last')) ? '<button class="btn full" data-do="resume">Voltar para a sala que eu criei</button>' : ''}`}</section>
-${code ? '' : `<section class="panel invite site"><div>${qr(SITE)}</div><div><h2>QR do site</h2><p>Mostre na TV ou no celular. Quem apontar a câmera cai aqui, vê as salas abertas e escolhe em qual entrar.</p></div></section>`}<section class="shelf"><h2>Na prateleira</h2><div>${LIST.filter(rev).map(g => `<span>${g.emoji} ${esc(g.name)}</span>`).join('')}</div></section></main>`;
+${code ? '' : `<section class="panel invite site"><div>${qr(SITE)}</div><div><h2>QR do site</h2><p>Mostre na TV ou no celular. Quem apontar a câmera cai aqui, vê as salas abertas e escolhe em qual entrar.</p></div></section>`}<section class="shelf"><h2>Na prateleira</h2><div>${LIST.filter(show).map(g => `<span>${g.emoji} ${esc(g.name)}</span>`).join('')}</div></section></main>`;
 const liveRooms = () => Object.values(rooms).filter(x => Date.now() - x.at < 16000);
 const openRooms = () => { const r = liveRooms(); return `<h2>Escolha a sala</h2>${r.length ? `<div class="rooms">${r.map(x => `<button data-do="room:${x.code}" data-k="r${x.code}"><b>Sala de ${esc(x.name)}</b><small>${x.n} ${x.n === 1 ? 'pessoa' : 'pessoas'} · ${GAMES[x.g] ? 'jogando ' + esc(GAMES[x.g].name) : 'escolhendo o jogo'}</small><em>Entrar</em></button>`).join('')}</div>` : '<p class="note">Nenhuma sala aberta ainda. Quando alguém criar, ela aparece aqui sozinha.</p>'}`; };
 const avPick = () => `<div class="avpick" role="group" aria-label="Seu avatar"><label class="avb ${/^data:/.test(prof.av) ? 'on' : ''}" title="Usar minha foto">${/^data:/.test(prof.av) ? avh(prof.av) : '📷'}<input type="file" accept="image/*" data-file="av" hidden></label>${AV.map(a => `<button type="button" class="avb ${prof.av === a ? 'on' : ''}" data-av="${a}">${a}</button>`).join('')}</div>`;
@@ -63,18 +63,18 @@ const here = () => S.room.players.filter(p => !p.left && !p.paper);
 const roomName = () => 'Sala de ' + (player(S.room.hostId)?.name || '?');
 const bar = () => { const r = S.room, off = !up ? 'Reconectando…' : S.lost ? 'Anfitrião sem sinal…' : ''; return `<header class="bar"><button class="logo" data-do="sheet:room">${esc(roomName())}</button><div class="ppl">${here().slice(0, 7).map(p => `<span class="${p.on ? '' : 'off'}" title="${esc(p.name)}">${avh(p.av)}</span>`).join('')}${here().length > 7 ? `<small>+${here().length - 7}</small>` : ''}</div><button class="btn sm" data-do="sheet:rank" aria-label="Ranking da noite">🏆</button><button class="btn sm" data-do="sheet:album" aria-label="Fotos da turma">📷</button><button class="btn sm" data-do="sheet:room">Convidar</button></header>${off ? `<p class="warn">${off}</p>` : ''}`; };
 // jogos que a turma já testou e aprovou: ganham estrela, aba própria e vêm primeiro (acrescente o id aqui)
-const rev = x => REV.includes(x.id);
+const rev = x => REV.includes(x.id), show = x => SHOW.includes(x.id);
 const lobby = () => {
-  const r = S.room, g = GAMES[r.gameId]; if (g) return setup(g); const cats = ['Todos', ...new Set(LIST.filter(rev).map(g => g.cat))];
+  const r = S.room, g = GAMES[r.gameId]; if (g) return setup(g); const cats = ['Todos', ...new Set(LIST.filter(show).map(g => g.cat))];
   const last = store.get('n:' + r.code, 0);
   return `<main class="lobby">${here().length < 2 ? `<section class="panel invite"><div>${qr()}</div><div><h2>Chame a turma</h2><p>Aponte a câmera do celular para o QR ou mande o link. Quem abrir o site também vê esta sala na lista.</p><button class="btn pri" data-do="share">Mandar o link</button></div></section>` : ''}
   <h2>${S.isHost ? 'O que vamos jogar?' : 'O anfitrião está escolhendo o jogo'}</h2>${S.isHost ? '' : '<p>Toque num jogo para ver as regras e pedir para jogar. Aproveite e coloque fotos no álbum: elas viram cartas.</p>'}
   <nav class="tabs">${cats.map(c => `<button class="${cat === c ? 'on' : ''}" data-do="cat:${esc(c)}">${esc(c)}</button>`).join('')}</nav>
-  <div class="games">${LIST.filter(x => rev(x) && (cat === 'Todos' || x.cat === cat)).map(x => `<button class="box k${LIST.indexOf(x) % 6}" ${S.isHost ? `data-do="pick:${x.id}"` : `data-do="rules:${x.id}"`}><span class="star" title="Já revisado" aria-label="já revisado">⭐</span><span class="em">${x.emoji}</span><b>${esc(x.name)}</b><small>${esc(x.desc)}</small><em>${x.min === x.max ? x.min : x.min + ' a ' + x.max} ${x.max === 1 ? 'pessoa' : 'pessoas'}</em>${wants(x.id)}</button>`).join('')}</div></main>`;
+  <div class="games">${LIST.filter(x => show(x) && (cat === 'Todos' || x.cat === cat)).map(x => `<button class="box k${LIST.indexOf(x) % 6}" ${S.isHost ? `data-do="pick:${x.id}"` : `data-do="rules:${x.id}"`}>${rev(x) ? '<span class="star" title="Já revisado" aria-label="já revisado">⭐</span>' : ''}<span class="em">${x.emoji}</span><b>${esc(x.name)}</b><small>${esc(x.desc)}</small><em>${x.min === x.max ? x.min : x.min + ' a ' + x.max} ${x.max === 1 ? 'pessoa' : 'pessoas'}</em>${wants(x.id)}</button>`).join('')}</div></main>`;
 };
 const wants = id => { const w = S.room.players.filter(p => p.want === id); return w.length ? `<span class="wants">${w.slice(0, 5).map(p => avh(p.av)).join('')} quer${w.length > 1 ? 'em' : ''} jogar</span>` : ''; };
 const setup = g => {
-  const r = S.room, o = r.opts[g.id] || {}, h = S.isHost, dis = h ? '' : 'disabled', ps = r.players.filter(p => !p.left && (p.on || p.bot));
+  const r = S.room, o = { ...defaults(g), ...r.opts[g.id] }, h = S.isHost, dis = h ? '' : 'disabled', ps = r.players.filter(p => !p.left && (p.on || p.bot));
   return `<main class="setup"><div class="row left">${h ? '<button class="btn sm" data-do="pick:">← Outros jogos</button>' : ''}</div><header class="gh"><span class="em">${g.emoji}</span><div><h1>${esc(g.name)}</h1><p>${esc(g.rules)}</p></div></header>
   <section class="panel"><h3>Quem joga (${r.sel.length}) <small>${g.min === g.max ? g.min : `${g.min} a ${g.max}`} pessoas</small></h3><div class="row left">${ps.map(p => `<button class="chip ${r.sel.includes(p.id) ? 'on' : ''}" data-do="sel:${p.id}" ${dis}>${avh(p.av)} ${esc(p.name)}</button>`).join('')}${h && !g.nobots ? '<button class="chip" data-do="bot">+ 🤖 Robô</button>' : ''}</div>${here().length > ps.length ? '<p class="note">Quem está sem sinal não aparece aqui.</p>' : ''}</section>
   ${(g.options || []).length ? `<section class="panel opts"><h3>Opções</h3>${g.options.map(x => opt(x, o[x.k], dis)).join('')}</section>` : ''}
@@ -88,7 +88,7 @@ const opt = (x, v, dis) => {
   const n = buildCards(v, S.room.photos).length, P = PACKS[openPack];
   return `<div class="fld">${esc(x.label)} <small>${n} cartas no baralho</small><div class="row left">${Object.entries(PACKS).map(([k, p]) => `<button class="chip ${v.cats.includes(k) ? 'on' : ''}" data-do="pack:${x.k}:${k}" ${dis}>${p.icon} ${esc(p.name)}</button>`).join('')}<button class="chip photo ${v.photos ? 'on' : ''}" data-do="phot:${x.k}" ${dis}>📷 Nossas fotos (${S.room.photos.length})</button></div>
   <div class="row left"><button class="btn sm" data-do="sheet:album">Colocar fotos</button><label class="in">Ver e tirar cartas: <select data-pack><option value="">escolha</option>${Object.entries(PACKS).map(([k, p]) => `<option value="${k}" ${openPack === k ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label></div>
-  ${P ? `<div class="cardsoff">${P.cards.map(c => `<button class="${v.off.includes(c.w) || !v.cats.includes(openPack) ? '' : 'on'}" data-do="off:${x.k}:${esc(c.w)}" ${dis}><span>${c.e}</span>${esc(c.w)}</button>`).join('')}</div>` : ''}
+  ${P ? `<div class="cardsoff">${packCards(openPack, v.big).map(c => `<button class="${v.off.includes(c.w) || !v.cats.includes(openPack) ? '' : 'on'}" data-do="off:${x.k}:${esc(c.w)}" ${dis}><span>${c.e}</span>${esc(c.w)}</button>`).join('')}</div>` : ''}
   <label class="fld">Palavras da turma (separe por vírgula ou linha)<textarea data-opt="${x.k}" data-sub="custom" data-k="tc-${x.k}" rows="2" placeholder="Tio Zé dormindo, a viagem para a praia, o carro velho do vô" ${dis}>${esc(v.custom)}</textarea></label></div>`;
 };
 const game = () => {
@@ -184,12 +184,12 @@ const cmds = {
   leave: () => quit(), sheet: t => { sheet = { t }; }, close: () => { sheet = null; }, cat: c => { cat = c; }, rules: id => { sheet = { t: 'rules', id }; }, yes: () => { const y = sheet.y; sheet = null; y(); },
   pick: id => { S.pick(id || null); scrollTo(0, 0); }, sel: id => S.toggle(id), bot: () => S.addBot(), start: () => { S.start(); scrollTo(0, 0); }, end: () => { S.end(); scrollTo(0, 0); }, kick: id => S.kick(id), rx: e => { if (Date.now() - (cmds.t || 0) > 400) { cmds.t = Date.now(); S.react(e); } },
   multi: (k, a) => { const v = [...cur(k)], i = v.indexOf(a); i < 0 ? v.push(a) : v.splice(i, 1); S.setOpt(k, v); }, pack: (k, p) => { const v = structuredClone(cur(k)), i = v.cats.indexOf(p); i < 0 ? v.cats.push(p) : v.cats.splice(i, 1); S.setOpt(k, v); }, phot: k => S.setOpt(k, { ...cur(k), photos: !cur(k).photos }),
-  off: (k, w) => { const v = structuredClone(cur(k)), i = v.off.indexOf(w); if (!v.cats.includes(openPack)) { v.cats.push(openPack); const all = PACKS[openPack].cards.map(c => c.w); v.off = [...new Set([...v.off, ...all])].filter(x => x !== w); } else i < 0 ? v.off.push(w) : v.off.splice(i, 1); S.setOpt(k, v); },
+  off: (k, w) => { const v = structuredClone(cur(k)), i = v.off.indexOf(w); if (!v.cats.includes(openPack)) { v.cats.push(openPack); const all = packCards(openPack, v.big).map(c => c.w); v.off = [...new Set([...v.off, ...all])].filter(x => x !== w); } else i < 0 ? v.off.push(w) : v.off.splice(i, 1); S.setOpt(k, v); },
   share: async () => { const d = { title: 'Mesa da Família', text: 'Entra na nossa sala de jogos!', url: link() }; try { if (navigator.share && matchMedia('(pointer:coarse)').matches) return await navigator.share(d); await navigator.clipboard.writeText(d.url); toast('Link copiado!'); } catch (e) { if (e.name !== 'AbortError') toast(d.url); } },
   delscore: id => S.delScore(id), saveprof: () => { const n = $('#nm2').value.trim(); if (!n) return toast('Escreva um nome'); prof.name = n; store.set('prof', prof); S.profile(prof); sheet = null; }, pdel: i => { pend.splice(i, 1); }, phdel: id => S.delPhoto(id),
   padd: () => { if (pend.some(p => !p.name.trim())) return toast('Dê um nome para cada foto: é a resposta do jogo'); pend.forEach(p => S.addPhoto({ id: p.id, name: p.name, data: p.data })); toast(pend.length > 1 ? 'Fotos no álbum!' : 'Foto no álbum!'); pend = []; },
 };
-const cur = k => S.room.opts[S.room.gameId][k];
+const cur = k => S.room.opts[S.room.gameId]?.[k] ?? defaults(GAMES[S.room.gameId])[k];
 const exec = d => { if (d.act) S?.act(JSON.parse(d.act)); else if (d.ui && S?.view) GAMES[S.room.gameId].ui(JSON.parse(d.ui), api, S.view.v); paint(); };
 dragging(app, exec);
 app.addEventListener('click', e => {

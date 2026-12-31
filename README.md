@@ -4,22 +4,22 @@ Jogos para brincar com a turma, no celular ou no computador, **sem login**: a pe
 
 **Jogar:** https://kingsman-code.github.io/games-natal-anonovo/
 
-## Os 15 jogos
+## Os 16 jogos
 
 - **Desenho e mímica:** Imagem e Ação, Mímica, Telefone sem Fio
 - **Cartas:** Um! (estilo UNO), Dominó
 - **Tabuleiro:** Xadrez, Damas, Ludo
 - **Palavras:** Stop (Adedonha), Forca, Código Secreto, Impostor
-- **Festa:** Quem É Mais Provável?
+- **Festa:** Quem Sou Eu?, Quem É Mais Provável?
 - **Rapidinhos:** Memória, Jogo da Velha
 
-Outros 15 estão prontos no código, mas escondidos. Para mostrar um deles, acrescente o id em `REV`, em `js/games/index.js`.
+Outros 14 estão prontos no código, mas escondidos. Para mostrar um deles, acrescente o id em `SHOW`, em `js/games/index.js`.
 
 ## Como funciona
 
 1. Uma pessoa cria a sala. O aparelho dela é o anfitrião: a página precisa ficar aberta (de preferência no computador ou na TV). Se recarregar, a partida volta de onde parou.
 2. Os outros entram pela lista de salas abertas, pelo QR code ou pelo link.
-3. Em **📷**, qualquer pessoa coloca fotos com nome. Elas viram cartas em Imagem e Ação, Mímica, Memória, Impostor, Forca e Código Secreto.
+3. Em **📷**, qualquer pessoa coloca fotos com nome. Elas viram cartas em Imagem e Ação, Mímica, Memória, Quem Sou Eu?, Impostor, Forca e Código Secreto.
 4. Em **🏆** fica o ranking da noite. As partidas daqui somam sozinhas, e o anfitrião pode lançar os pontos dos jogos físicos.
 
 ## Técnica e privacidade

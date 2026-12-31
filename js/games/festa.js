@@ -1,30 +1,30 @@
-import { act, ui, esc, pick, rnd, shuffle, range, zero, top, after, finish, norm, near, text, NOT } from '../util.js?v=20261231191752';
-import { buildCards, mix, DEF_CARDS } from '../data/cards.js?v=20261231191752';
-import { QUIZ, NUNCA, PROVAVEL, VERDADE, DESAFIO } from '../data/textos.js?v=20261231191752';
-import { form } from './desenho.js?v=20261231191752';
+import { act, ui, esc, pick, rnd, shuffle, range, zero, top, after, finish, norm, near, text, NOT } from '../util.js?v=20261231192028';
+import { buildCards, mix, DEF_CARDS } from '../data/cards.js?v=20261231192028';
+import { QUIZ, NUNCA, PROVAVEL, VERDADE, DESAFIO } from '../data/textos.js?v=20261231192028';
+import { form } from './desenho.js?v=20261231192028';
 const lines = s => String(s || '').split('\n').map(x => text(x, 140)).filter(Boolean);
 const NEXT = '<b>Próxima</b>';
 
 // ── Quem sou eu? ──
 const quem = {
   id: 'quemsou',
-  drop(s, pid, ctx) { s.out = s.out.filter(p => p !== pid); s.q = null; s.ans = {}; const o = s.order.filter(p => !s.out.includes(p)); if (o.length < 2 && s.out.length) return finish(s, [s.out[0]], `${ctx.name(s.out[0])} descobriu primeiro`); if (s.out.includes(s.turn)) quem.nx(s); }, name: 'Quem Sou Eu?', emoji: '🤔', cat: 'Festa', min: 2, max: 12, desc: 'Todos veem a sua carta, menos você.', rules: 'Cada um tem uma carta na testa. Na sua vez, faça uma pergunta de sim ou não (escrita ou falada) e os outros respondem. Resposta “sim”: pergunte de novo. “Não”: passa a vez. Quando souber, chute! Quem descobrir primeiro vence. Coloque as fotos da família para ficar ótimo.',
-  options: [{ k: 'cards', label: 'Personagens', type: 'cards', def: { ...DEF_CARDS, cats: ['famosos', 'personagens', 'animais'] } }],
-  setup(ctx) { const order = shuffle(ctx.players), d = mix(buildCards(ctx.opts.cards, ctx.photos, order.length)); return { order, turn: order[0], card: Object.fromEntries(order.map((p, i) => [p, d[i]])), out: [], q: null, ans: {}, log: [] }; },
+  drop(s, pid, ctx) { s.out = s.out.filter(p => p !== pid); s.q = null; s.ans = {}; const o = s.order.filter(p => !s.out.includes(p)); if (o.length < 2 && s.out.length) return finish(s, [s.out[0]], `${ctx.name(s.out[0])} descobriu primeiro`); if (s.out.includes(s.turn)) quem.nx(s); }, name: 'Quem Sou Eu?', emoji: '🤔', cat: 'Festa', min: 2, max: 12, desc: 'Todos veem a sua carta, menos você.', rules: 'Cada um tem uma carta na testa: animal, comida, profissão ou objeto. Na sua vez, faça uma pergunta de sim ou não (escrita ou falada) e os outros respondem. Resposta “sim”: pergunte de novo. “Não”: passa a vez. Quando souber, chute! Quem descobrir primeiro vence. Coloque as fotos da família para ficar ótimo.',
+  options: [{ k: 'deck', label: 'Cartas', type: 'cards', def: { ...DEF_CARDS, cats: ['animais', 'comidas', 'profissoes', 'objetos'], big: true } }],
+  setup(ctx) { const order = shuffle(ctx.players), d = mix(buildCards(ctx.opts.deck, ctx.photos, order.length)); return { order, turn: order[0], card: Object.fromEntries(order.map((p, i) => [p, d[i]])), out: [], q: null, ans: {}, log: [] }; },
   nx(s) { const o = s.order.filter(p => !s.out.includes(p)); let t = s.turn; do t = after(s, t); while (!o.includes(t)); s.turn = t; s.q = null; s.ans = {}; },
   action(s, pid, a, ctx) {
     if (!s.order.includes(pid)) return 'Você está assistindo';
     if (a.t === 'a') { if (!s.q || s.turn === pid || !['s', 'n', 't'].includes(a.v)) return; s.ans[pid] = a.v; const n = Object.keys(s.ans).length; if (n >= s.order.length - 1) { const v = Object.values(s.ans), y = v.filter(x => x === 's').length, no = v.filter(x => x === 'n').length, r = y > no ? 's' : no > y ? 'n' : 't'; s.log.push([s.turn, s.q, r]); if (s.log.length > 30) s.log.shift(); s.q = null; s.ans = {}; if (r === 'n') quem.nx(s); } return; }
     if (s.turn !== pid) return NOT; if (a.t === 'q') { if (s.q) return 'Espere as respostas'; s.q = text(a.w, 90) || 'Perguntei em voz alta'; return; }
     if (a.t === 'pass') return quem.nx(s);
-    if (a.t === 'g') { if (norm(a.w) === norm(s.card[pid].w)) { s.out.push(pid); s.log.push([pid, `Eu sou ${s.card[pid].w}!`, 'ok']); if (s.out.length >= Math.max(1, s.order.length - 1)) return finish(s, [s.out[0]], `${ctx.name(s.out[0])} descobriu primeiro`); quem.nx(s); } else { s.log.push([pid, `Chutou “${text(a.w, 40)}”${near(a.w, s.card[pid].w) ? ' (quase!)' : ''}`, 'n']); quem.nx(s); } }
+    if (a.t === 'g') { const nu = w => norm(w).replace(/(or)a$|[oa]$/, '$1'); if (nu(a.w) === nu(s.card[pid].w)) { s.out.push(pid); s.log.push([pid, `Eu sou ${s.card[pid].w}!`, 'ok']); if (s.out.length >= Math.max(1, s.order.length - 1)) return finish(s, [s.out[0]], `${ctx.name(s.out[0])} descobriu primeiro`); quem.nx(s); } else { s.log.push([pid, `Chutou “${text(a.w, 40)}”${near(a.w, s.card[pid].w) ? ' (quase!)' : ''}`, 'n']); quem.nx(s); } }
   },
   view: (s, pid) => ({ order: s.order, out: s.out, q: s.q, ans: s.ans, log: s.log.slice(-8), play: s.order.includes(pid), card: Object.fromEntries(s.order.map(p => [p, p === pid && !s.out.includes(p) && !s.over ? null : s.card[p]])) }),
-  auto(s, pid) { if (s.q && s.turn !== pid && !s.ans[pid]) return { t: 'a', v: pick(['s', 'n', 't']) }; if (s.turn === pid && !s.q) return Math.random() < .15 ? { t: 'g', w: s.card[pid].w } : { t: 'q', w: pick(['Eu sou uma pessoa?', 'Eu sou famoso?', 'Eu apareço na TV?', 'Eu sou grande?', 'Eu tenho cabelo?']) }; },
+  auto(s, pid) { if (s.q && s.turn !== pid && !s.ans[pid]) return { t: 'a', v: pick(['s', 'n', 't']) }; if (s.turn === pid && !s.q) return Math.random() < .15 ? { t: 'g', w: s.card[pid].w } : { t: 'q', w: pick(['Eu sou um bicho?', 'Dá para me comer?', 'Eu sou uma profissão?', 'Eu sou grande?', 'Tem um de mim em casa?']) }; },
   render(v, api) {
     const my = v.turn === api.me, A = { s: '✅ Sim', n: '❌ Não', t: '🤷 Talvez', ok: '🎉' };
     return `<div class="pickrow">${v.order.map(p => `<div class="gcard ${v.turn === p ? 'on' : ''}">${v.card[p] ? api.pic(v.card[p]) + `<b>${esc(v.card[p].w)}</b>` : '<span class="pic">❓</span><b>Você</b>'}<small>${api.av(p)} ${esc(api.name(p))} ${v.out.includes(p) ? '🎉' : ''}</small></div>`).join('')}</div>
-    ${v.q ? `<p class="bigmsg sm">“${esc(v.q)}”</p>${!my && v.play ? `<div class="row">${['s', 'n', 't'].map(k => `<button class="btn big ${v.ans[api.me] === k ? 'pri' : ''}" ${act({ t: 'a', v: k })}>${A[k]}</button>`).join('')}</div>` : `<p class="note">Respostas: ${Object.keys(v.ans).length} de ${v.order.length - 1}</p>`}` : my ? `${form({ t: 'q' }, 'Sou uma pessoa? Sou famoso?', 'Perguntar', 90)}<div class="row"><button class="btn" ${act({ t: 'q' })}>🗣️ Perguntei em voz alta</button><button class="btn" ${act({ t: 'pass' })}>Passar</button></div>${form({ t: 'g' }, 'Já sei! Eu sou…', 'Chutar')}` : ''}
+    ${v.q ? `<p class="bigmsg sm">“${esc(v.q)}”</p>${!my && v.play ? `<div class="row">${['s', 'n', 't'].map(k => `<button class="btn big ${v.ans[api.me] === k ? 'pri' : ''}" ${act({ t: 'a', v: k })}>${A[k]}</button>`).join('')}</div>` : `<p class="note">Respostas: ${Object.keys(v.ans).length} de ${v.order.length - 1}</p>`}` : my ? `${form({ t: 'q' }, 'Sou um bicho? Dá para comer?', 'Perguntar', 90)}<div class="row"><button class="btn" ${act({ t: 'q' })}>🗣️ Perguntei em voz alta</button><button class="btn" ${act({ t: 'pass' })}>Passar</button></div>${form({ t: 'g' }, 'Já sei! Eu sou…', 'Chutar')}` : ''}
     <div class="feed">${v.log.map(([p, q, r]) => `<p class="${r === 'ok' ? 'ok' : ''}"><b>${esc(api.name(p))}</b> ${esc(q)} <em>${A[r]}</em></p>`).join('')}</div>`;
   },
 };

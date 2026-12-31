@@ -1,9 +1,10 @@
-import desenho from './desenho.js?v=20261231191752';
-import cartas from './cartas.js?v=20261231191752';
-import tabuleiro from './tabuleiro.js?v=20261231191752';
-import palavras from './palavras.js?v=20261231191752';
-import festa from './festa.js?v=20261231191752';
-// Só estes aparecem no site (aprovados pela turma). Os outros continuam no código: para trazer um de volta, acrescente o id aqui.
+import desenho from './desenho.js?v=20261231192028';
+import cartas from './cartas.js?v=20261231192028';
+import tabuleiro from './tabuleiro.js?v=20261231192028';
+import palavras from './palavras.js?v=20261231192028';
+import festa from './festa.js?v=20261231192028';
+// REV: aprovados pela turma (ganham a estrela). SHOW: o que aparece no site; os outros continuam no código, é só acrescentar o id.
 export const REV = ['imagem', 'mimica', 'telefone', 'ludo', 'velha', 'xadrez', 'damas', 'um', 'domino', 'forca', 'memoria', 'codigo', 'impostor', 'stop', 'provavel'];
+export const SHOW = [...REV, 'quemsou'];
 export const LIST = [...desenho, ...cartas, ...tabuleiro, ...palavras, ...festa];
 export const GAMES = Object.fromEntries(LIST.map(g => [g.id, g]));
