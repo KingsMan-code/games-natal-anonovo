@@ -16,7 +16,21 @@ assert.deepEqual(award({ over: { win: ['a', 'b'] } }, ['a', 'b', 'c']), { a: 10,
 { const r = ranking([{ name: 'X', pts: { a: 10, b: 1 } }, { name: 'Y', pts: { a: 1, b: 10 } }, { name: 'Y', pts: { b: 7 } }], [{ id: 'a' }, { id: 'b' }, { id: 'r', bot: 1 }]); assert.deepEqual(r.map(p => [p.id, p.pts, p.wins, p.best.name]), [['b', 18, 2, 'Y'], ['a', 11, 1, 'X']]); }
 { // Ludo: ninguém sai da base sem 6, e o dado é justo
   const g = LIST.find(x => x.id === 'ludo'), c = Array(7).fill(0); let same = 0, tot = 0, prev;
-  for (let k = 0; k < 3000; k++) { const ctx = { now: 0, players: ['p1', 'p2', 'p3', 'p4'], opts: { n: 2 }, name: x => x }, s = g.setup(ctx); assert(Object.values(s.pc).flat().every(x => x === -1)); for (let i = 0; i < 4; i++) { const p = s.turn, out = s.pc[p][0] >= 0; g.action(s, p, { t: 'roll' }, ctx); c[s.die]++; if (prev) { tot++; same += prev === s.die; } prev = s.die; if (!out) assert.equal(s.rolled || false, s.die === 6); if (s.rolled && !out) { g.action(s, p, { k: 0 }, ctx); assert.equal(s.pc[p][0], 0); assert.equal(s.turn, p); } else if (s.rolled) g.action(s, p, { k: 0 }, ctx); } }
+  for (let k = 0; k < 3000; k++) { const ctx = { now: 0, players: ['p1', 'p2', 'p3', 'p4'], opts: { n: 2 }, name: x => x }, s = g.setup(ctx); assert(Object.values(s.pc).flat().every(x => x === -1)); for (let i = 0; i < 4; i++) { const p = s.turn, out = s.pc[p][0] >= 0; g.action(s, p, { t: 'roll' }, ctx); c[s.die]++; if (prev) { tot++; same += prev === s.die; } prev = s.die; if (!out) { assert(!s.rolled); assert.equal(s.pc[p][0], s.die === 6 ? 0 : -1); if (s.die === 6) assert.equal(s.turn, p); } else if (s.rolled) g.action(s, p, { k: 0 }, ctx); } }
+  // d = número que o dado tem de dar
+  const ctx = { now: 1000, players: ['a', 'b'], opts: { n: 2 }, name: x => x }, tira = (pc, d, mais = {}) => { for (;;) { const s = g.setup(ctx); Object.assign(s, { order: ['a', 'b'], turn: 'a', col: { a: 0, b: 2 }, pc: structuredClone(pc) }, mais); g.action(s, 'a', { t: 'roll' }, ctx); if (s.die === d) return s; } }, N = [-1, -1, -1, -1];
+  let s = tira({ a: [5, -1, -1, -1], b: N }, 3); assert.deepEqual([s.pc.a[0], s.rolled || false, s.turn, s.mv.a, s.mv.b, s.last.a[0]], [8, false, 'b', 5, 8, 3], 'um só peão anda sozinho');
+  assert.equal(g.auto({ ...s, turn: 'b' }, 'b', ctx), undefined, 'robô espera o peão andar'); assert(g.auto(s, 'b', { ...ctx, now: 9000 }));
+  s = tira({ a: [5, 5, -1, -1], b: N }, 2); assert.deepEqual(s.pc.a, [7, 5, -1, -1], 'peões juntos: tanto faz');
+  s = tira({ a: [5, 9, -1, -1], b: N }, 3); assert.deepEqual([s.pc.a, s.rolled, s.turn], [[5, 9, -1, -1], true, 'a'], 'duas opções: espera a escolha');
+  { const v = structuredClone(s), h = g.render(v, { me: 'a', L: {}, name: x => x, legend: () => '', die: () => '' }); assert.equal(h.match(/ can"/g).length, 2, 'só destaca quem pode andar'); }
+  assert.equal(typeof g.action(s, 'a', { k: 2 }, ctx), 'string'); assert(!g.action(s, 'a', { k: 1 }, ctx)); assert.deepEqual([s.pc.a, s.turn], [[5, 12, -1, -1], 'b']);
+  s = tira({ a: [5, -1, -1, -1], b: N }, 6); assert(s.rolled, 'com 6, andar ou tirar da base é escolha');
+  s = tira({ a: [53, -1, -1, -1], b: N }, 3); assert.deepEqual([s.pc.a[0], s.turn, s.over], [56, 'a', undefined], 'chegou: joga de novo'); s = tira({ a: [53, -1, -1, -1], b: N }, 4); assert.deepEqual([s.pc.a[0], s.turn], [53, 'b'], 'número exato');
+  s = tira({ a: [53, 56, -1, -1], b: N }, 3); assert.deepEqual(s.over.win, ['a']);
+  s = tira({ a: [5, -1, -1, -1], b: [35, -1, -1, -1] }, 4); assert.deepEqual([s.pc.a[0], s.pc.b[0], s.turn], [9, -1, 'a'], 'captura na jogada automática');
+  s = tira({ a: N, b: N }, 6, { six: 2 }); assert.deepEqual([s.pc.a, s.turn], [N, 'b'], 'três 6 perdem a vez');
+  s = tira({ a: [5, 9, -1, -1], b: N }, 3); delete s.wait; delete s.mv; s.pc.a = [5, -1, -1, -1]; assert(!g.action(s, 'a', { k: 0 }, ctx)); assert.equal(s.pc.a[0], 8, 'partida salva à espera da escolha continua');
   if (!process.argv[2] || process.argv[2] === 'ludo' ) console.log('dado do Ludo, vezes de 1 a 6:', c.slice(1).join(' '), '| repetiu o anterior:', (same / tot * 100).toFixed(1) + '%'); assert(c.slice(1).every(n => Math.abs(n - 2000) < 220));
 }
 const api = (v, me, host) => ({ me, host, L: {}, name: p => 'N' + p, av: () => '', pic: c => esc(c.w), act() {}, toast() {}, vs: () => '', legend: () => '', quit: () => '', die: () => '', pad: () => '', still: () => '' });

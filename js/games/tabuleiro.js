@@ -148,8 +148,8 @@ const anota = (s, pid) => { s.who = pid; s.cnt = (s.cnt || 0) + 1; (s.last ||= {
 const anda = (v, api) => {
   const L = api.L, n = v.mv?.n || 0, calm = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion:reduce)').matches;
   if (L.n !== undefined && n === L.n + 1 && !calm) {
-    clearInterval(L.iv); const { p, k, a, b } = v.mv; L.from = L.last; L.w = { p, k, at: a < 0 ? 0 : a + 1, b };
-    L.iv = setInterval(() => { if (api.L !== L || !L.w) return clearInterval(L.iv); if (L.w.at < L.w.b) L.w.at++; else { L.w = null; clearInterval(L.iv); } api.redraw(); }, 210);
+    clearInterval(L.iv); const { p, k, a, b } = v.mv; L.from = L.last; const junto = v.mv.auto; L.w = { p, k, at: junto ? a : a < 0 ? 0 : a + 1, b, hold: junto ? 3 : 0 }; // jogada automática: dá tempo de ver o dado antes de andar
+    L.iv = setInterval(() => { if (api.L !== L || !L.w) return clearInterval(L.iv); if (L.w.hold > 1) return L.w.hold--; L.w.hold = 0; if (L.w.at < L.w.b) L.w.at++; else { L.w = null; clearInterval(L.iv); } api.redraw(); }, 210);
   } else if (n !== L.n) { clearInterval(L.iv); L.w = null; }
   L.n = n; L.last = v.pc; if (!L.w) return v.pc;
   const pc = { ...v.pc }; for (const p in pc) pc[p] = [...(L.from[p] || pc[p])]; if (pc[L.w.p]) pc[L.w.p][L.w.k] = L.w.at; return pc;
@@ -159,27 +159,36 @@ const PATH = [...seg(6, 1, 0, 1, 5), ...seg(5, 6, -1, 0, 6), [0, 7], ...seg(0, 8
 const HOME = [seg(7, 1, 0, 1, 6), seg(1, 7, 1, 0, 6), seg(7, 13, 0, -1, 6), seg(13, 7, -1, 0, 6)], BASE = [[0, 0], [0, 9], [9, 9], [9, 0]];
 const SAFE = new Set(range(4).flatMap(c => [c * 13, (c * 13 + 8) % 52])), absol = (c, p) => (p + c * 13) % 52;
 const ludoCan = (s, pid) => range(4).filter(k => { const p = s.pc[pid][k]; return p < 0 ? s.die === 6 : p + s.die <= 56; });
+// lugar do j-ésimo de n peões que chegaram, em % do centro 3x3: sempre dentro do triângulo da própria cor
+const chegou = (c, n, j) => {
+  const v = c % 2, h = n === 1 ? 26 : n === 2 ? 22 : 18.5, w = h * .86, k = v ? 20 : 21; // d: distância da borda; l: desvio do meio
+  const [d, l] = n === 1 ? [17, 0] : n === 2 ? [v ? 13 : 11.5, (j ? 1 : -1) * (v ? 10.5 : 11.5)] : [v ? [11, 0] : [10, 0], v ? [31, 0] : [29, 0], [v ? 11 : 10, -k], [v ? 11 : 10, k]][j], e = c > 1 ? 100 - d : d;
+  return `style="left:${(v ? 50 + l : e) - w / 2}%;top:${(v ? e : 50 + l) - h / 2}%;width:${w}%;height:${h}%"`;
+};
 const PEAO = '<svg viewBox="0 0 24 28" aria-hidden="true"><path d="M12 1.500a6 6 0 0 1 3.700 10.700c.5 4.300 2 7.300 4.600 9.800.9.900.7 4.500-.8 4.500h-15c-1.500 0-1.700-3.600-.8-4.500 2.600-2.500 4.100-5.500 4.600-9.800A6 6 0 0 1 12 1.500z"/><ellipse cx="9.800" cy="5.600" rx="1.700" ry="2.200" transform="rotate(25 9.800 5.600)"/></svg>';
 const ludo = {
   id: 'ludo',
-  drop(s, pid, ctx, was) { if (was) { s.rolled = false; s.six = 0; } }, name: 'Ludo', emoji: '🎲', cat: 'Tabuleiro', min: 2, max: 4, desc: 'Leve os peões para casa.', rules: 'Todos os peões começam na base. Só com 6 você tira um peão, e joga de novo. Cair em cima do adversário manda ele de volta (menos nas casas com estrela). Precisa do número exato para chegar ao centro.',
+  drop(s, pid, ctx, was) { if (was) { s.rolled = false; s.six = 0; } }, name: 'Ludo', emoji: '🎲', cat: 'Tabuleiro', min: 2, max: 4, desc: 'Leve os peões para casa.', rules: 'Todos os peões começam na base. Só com 6 você tira um peão, e joga de novo. Se só houver uma jogada possível, o peão anda sozinho. Cair em cima do adversário manda ele de volta (menos nas casas com estrela). Precisa do número exato para chegar ao centro.',
   options: [{ k: 'n', label: 'Peões para ganhar', type: 'select', ch: [[1, '1 (rápido)'], [2, '2 (médio)'], [4, '4 (completo)']], def: 2 }],
   setup(ctx) { const order = shuffle(ctx.players), cs = order.length === 2 ? [0, 2] : [0, 1, 2, 3]; return { order, base6: 1, turn: order[0], n: +ctx.opts.n, col: Object.fromEntries(order.map((p, i) => [p, cs[i]])), pc: Object.fromEntries(order.map(p => [p, [-1, -1, -1, -1]])), die: 0, six: 0 }; },
-  action(s, pid, a) {
-    if (s.turn !== pid) return NOT; const pass = () => { s.turn = after(s, pid); s.six = 0; };
-    if (a.t === 'roll') { if (s.rolled) return 'Escolha um peão'; s.die = 1 + rnd(6); anota(s, pid); s.six = s.die === 6 ? s.six + 1 : 0; if (s.six === 3) { s.msg = 'Três 6 seguidos: perdeu a vez'; return pass(); } s.msg = ''; if (ludoCan(s, pid).length) s.rolled = true; else { s.msg = s.pc[pid].every(p => p < 0) ? 'Precisa de 6 para sair da base' : 'Sem jogada'; if (s.die !== 6) pass(); } return; }
-    if (!s.rolled || !ludoCan(s, pid).includes(a.k)) return s.rolled ? 'Esse peão não pode andar' : 'Role o dado primeiro';
-    const c = s.col[pid], p = s.pc[pid], was = p[a.k]; p[a.k] = was < 0 ? 0 : was + s.die; s.mv = { n: (s.mv?.n || 0) + 1, p: pid, k: a.k, a: was, b: p[a.k] }; s.rolled = false; let extra = s.die === 6 || p[a.k] === 56;
+  action(s, pid, a, ctx) {
+    if (s.turn !== pid) return NOT; const pass = () => { s.turn = after(s, pid); s.six = 0; }; let auto = false;
+    if (a.t === 'roll') { if (s.rolled) return 'Escolha um peão'; s.die = 1 + rnd(6); anota(s, pid); s.six = s.die === 6 ? s.six + 1 : 0; if (s.six === 3) { s.msg = 'Três 6 seguidos: perdeu a vez'; return pass(); } s.msg = ''; const c = ludoCan(s, pid);
+      if (!c.length) { s.msg = s.pc[pid].every(p => p < 0) ? 'Precisa de 6 para sair da base' : 'Sem jogada'; if (s.die !== 6) pass(); return; }
+      if (new Set(c.map(k => s.pc[pid][k])).size > 1) { s.rolled = true; return; }
+      a = { k: c[0] }; auto = true; // sem escolha de verdade: anda direto
+    } else if (!s.rolled || !ludoCan(s, pid).includes(a.k)) return s.rolled ? 'Esse peão não pode andar' : 'Role o dado primeiro';
+    const c = s.col[pid], p = s.pc[pid], was = p[a.k]; p[a.k] = was < 0 ? 0 : was + s.die; s.mv = { n: (s.mv?.n || 0) + 1, p: pid, k: a.k, a: was, b: p[a.k], auto }; s.wait = ctx.now + 210 * (was < 0 ? 2 : s.die + 1) + (auto ? 630 : 0); s.rolled = false; let extra = s.die === 6 || p[a.k] === 56;
     if (p[a.k] <= 50 && !SAFE.has(absol(c, p[a.k]))) for (const o of s.order) if (o !== pid) s.pc[o].forEach((q, j) => { if (q >= 0 && q <= 50 && absol(s.col[o], q) === absol(c, p[a.k])) { s.pc[o][j] = -1; s.msg = '💥 Mandou para a base!'; extra = true; } });
     if (p.filter(x => x === 56).length >= s.n) return finish(s, [pid], 'Peões em casa!'); if (!extra) pass();
   },
-  auto(s, pid) { if (s.turn !== pid) return; if (!s.rolled) return { t: 'roll' }; const c = ludoCan(s, pid); return { k: c.sort((a, b) => s.pc[pid][b] - s.pc[pid][a])[0] }; },
+  auto(s, pid, ctx) { if (s.turn !== pid || ctx.now < s.wait) return; /* o robô espera o peão acabar de andar */ if (!s.rolled) return { t: 'roll' }; const c = ludoCan(s, pid); return { k: c.sort((a, b) => s.pc[pid][b] - s.pc[pid][a])[0] }; },
   render(v, api) {
-    const pc = anda(v, api), w = api.L.w, g = Array(225).fill(''), cls = Array(225).fill('off'), at = {}, casa = range(4).map(() => Array(4).fill('')); PATH.forEach(([r, c], i) => cls[r * 15 + c] = SAFE.has(i) ? (i % 13 ? 'safe' : 'safe l' + i / 13) : 'pt'); HOME.forEach((h, k) => h.slice(0, 5).forEach(([r, c]) => cls[r * 15 + c] = 'l' + k)); cls[112] = 'goal';
-    for (const p of v.order) pc[p].forEach((q, k) => { const c = v.col[p]; let r; if (q < 0) r = null; else if (q === 56) r = [7, 7]; else if (q > 50) r = HOME[c][q - 51]; else r = PATH[absol(c, q)]; const b = `<button class="pawn l${c} ${w?.p === p && w.k === k ? 'walk' : v.turn === p && v.rolled && p === api.me ? 'can' : ''}" ${p === api.me ? act({ k }) : ''} aria-label="peão ${k + 1}">${PEAO}</button>`; if (r) (at[r[0] * 15 + r[1]] ||= []).push(b); else casa[c][k] = b; });
+    const pc = anda(v, api), w = api.L.w, g = Array(225).fill(''), cls = Array(225).fill('off'), at = {}, casa = range(4).map(() => Array(4).fill('')); PATH.forEach(([r, c], i) => cls[r * 15 + c] = SAFE.has(i) ? (i % 13 ? 'safe' : 'safe l' + i / 13) : 'pt'); HOME.forEach((h, k) => h.slice(0, 5).forEach(([r, c]) => cls[r * 15 + c] = 'l' + k)); const fim = [[], [], [], []], pode = v.turn === api.me && v.rolled ? ludoCan(v, api.me) : [];
+    for (const p of v.order) pc[p].forEach((q, k) => { const c = v.col[p]; let r; if (q < 0 || q === 56) r = null; else if (q > 50) r = HOME[c][q - 51]; else r = PATH[absol(c, q)]; const can = p === api.me && pode.includes(k), b = `<button class="pawn l${c} ${w?.p === p && w.k === k && !w.hold ? 'walk' : can ? 'can' : ''}" ${q === 56 ? chegou(c, pc[p].filter(x => x === 56).length, fim[c].length) : ''} ${can ? act({ k }) : ''} aria-label="peão ${k + 1}">${PEAO}</button>`; if (r) (at[r[0] * 15 + r[1]] ||= []).push(b); else if (q === 56) fim[c].push(b); else casa[c][k] = b; });
     // cada canto 6x6 é um quadrado só, com um lugar por peão; as casas do caminho preenchem o resto da grade
-    const cantos = BASE.map(([r, c], k) => `<div class="base l${k}" style="grid-area:${r + 1}/${c + 1}/span 6/span 6">${casa[k].map(b => `<span>${b}</span>`).join('')}</div>`).join(''), canto = i => { const r = i / 15 | 0, c = i % 15; return (r < 6 || r > 8) && (c < 6 || c > 8); };
-    return `${api.legend(v.order, p => `var(--l${v.col[p]})`, mini(v, api))}<div class="board ludo">${cantos}${g.map((_, i) => canto(i) ? '' : `<i class="${cls[i]} ${at[i]?.length > 1 ? 'many' : ''}">${(at[i] || []).join('')}</i>`).join('')}</div>${rolou(v, api)}<div class="row">${v.turn === api.me ? v.rolled ? '<b>Toque no peão que vai andar</b>' : `<button class="btn pri big" ${act({ t: 'roll' })}>Rolar o dado</button>` : ''}</div>`;
+    const cantos = BASE.map(([r, c], k) => `<div class="base l${k}" style="grid-area:${r + 1}/${c + 1}/span 6/span 6">${casa[k].map(b => `<span>${b}</span>`).join('')}</div>`).join('') + `<div class="goal">${fim.flat().join('')}</div>`, livre = i => { const r = i / 15 | 0, c = i % 15, m = n => n > 5 && n < 9; return m(r) === m(c); };
+    return `${api.legend(v.order, p => `var(--l${v.col[p]})`, mini(v, api))}<div class="board ludo">${cantos}${g.map((_, i) => livre(i) ? '' : `<i class="${cls[i]} ${at[i]?.length > 1 ? 'many' : ''}">${(at[i] || []).join('')}</i>`).join('')}</div>${rolou(v, api)}<div class="row">${v.turn === api.me ? v.rolled ? '<b>Toque no peão que vai andar</b>' : `<button class="btn pri big" ${w ? 'disabled' : ''} ${act({ t: 'roll' })}>Rolar o dado</button>` : ''}</div>`;
   },
 };
 
