@@ -1,5 +1,5 @@
-import { Chess } from '../../vendor/chess.js?v=20261231172907';
-import { act, ui, rnd, pick, shuffle, range, zero, top, after, finish, NOT, esc } from '../util.js?v=20261231172907';
+import { Chess } from '../../vendor/chess.js?v=20261231180204';
+import { act, ui, rnd, pick, shuffle, range, zero, top, after, finish, NOT, esc } from '../util.js?v=20261231180204';
 const other = (s, p) => s.order.find(x => x !== p);
 const duel = (ctx, o) => { const order = shuffle(ctx.players); return { order, turn: order[0], ...o }; };
 
@@ -176,7 +176,7 @@ const ludo = {
   render(v, api) {
     const pc = anda(v, api), w = api.L.w, g = Array(225).fill(''), cls = Array(225).fill('off'), at = {}; PATH.forEach(([r, c], i) => cls[r * 15 + c] = SAFE.has(i) ? (i % 13 ? 'safe' : 'safe l' + i / 13) : 'pt'); HOME.forEach((h, k) => h.slice(0, 5).forEach(([r, c]) => cls[r * 15 + c] = 'l' + k)); cls[112] = 'goal';
     for (const p of v.order) pc[p].forEach((q, k) => { const c = v.col[p]; let r; if (q < 0) r = [BASE[c][0] + (k >> 1), BASE[c][1] + k % 2]; else if (q === 56) r = [7, 7]; else if (q > 50) r = HOME[c][q - 51]; else r = PATH[absol(c, q)]; const i = r[0] * 15 + r[1]; (at[i] ||= []).push(`<button class="pawn l${c} ${w?.p === p && w.k === k ? 'walk' : v.turn === p && v.rolled && p === api.me ? 'can' : ''}" ${p === api.me ? act({ k }) : ''} aria-label="peão ${k + 1}"></button>`); });
-    range(4).forEach(c => range(6).forEach(r => range(6).forEach(x => { const o = [[0, 0], [0, 9], [9, 9], [9, 0]][c]; cls[(r + o[0]) * 15 + x + o[1]] = 'base l' + c; })));
+    range(4).forEach(c => range(4).forEach(k => cls[(BASE[c][0] + (k >> 1)) * 15 + BASE[c][1] + k % 2] = 'base l' + c));
     return `${api.legend(v.order, p => `var(--l${v.col[p]})`, mini(v, api))}<div class="board ludo">${g.map((_, i) => `<i class="${cls[i]} ${at[i]?.length > 1 ? 'many' : ''}">${(at[i] || []).join('')}</i>`).join('')}</div>${rolou(v, api)}<div class="row">${v.turn === api.me ? v.rolled ? '<b>Toque no peão que vai andar</b>' : `<button class="btn pri big" ${act({ t: 'roll' })}>Rolar o dado</button>` : ''}</div>`;
   },
 };
