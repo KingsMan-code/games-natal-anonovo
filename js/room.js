@@ -1,7 +1,7 @@
 // Sala: o aparelho do anfitrião guarda o estado e valida as jogadas; cada convidado recebe só o que pode ver.
-import { openBus, ticker } from './net.js?v=20261231192252';
-import { GAMES } from './games/index.js?v=20261231192252';
-import { defaults, award, dropFrom, norm } from './util.js?v=20261231192252';
+import { openBus, ticker } from './net.js?v=20261231203405';
+import { GAMES } from './games/index.js?v=20261231203405';
+import { defaults, award, dropFrom, norm } from './util.js?v=20261231203405';
 const rid = (n = 10) => [...crypto.getRandomValues(new Uint8Array(n))].map(x => 'abcdefghijkmnpqrstuvwxyz23456789'[x % 32]).join('');
 export const newCode = () => rid(6).toUpperCase();
 export const store = {
@@ -162,6 +162,7 @@ export class Host extends Base {
   log(name, pts, x = {}) { this.d.hist.push({ id: rid(6), name: cut(name, 40), pts, ...x }); if (this.d.hist.length > 250) this.d.hist.shift(); }
   addScore(name, pts) { this.log(name, pts, { real: 1 }); this.push(true); }
   delScore(id) { this.d.hist = this.d.hist.filter(h => h.id !== id); this.push(true); }
+  resetScores() { this.d.hist = []; this.d.players.forEach(p => { p.wins = 0; }); this.push(true); }
   addPaper(name) { if (!cut(name, 18) || this.d.players.length >= 40) return; this.d.players.push({ id: 'p' + ++this.d.seq, name: cut(name, 18), av: '🙂', paper: true, on: false, wins: 0 }); this.push(true); }
   pick(id) { this.d.gameId = id; if (id) { const g = GAMES[id]; this.d.opts[id] = { ...defaults(g), ...store.get('opts:' + id, {}), ...this.d.opts[id] }; const on = this.d.players.filter(p => p.on || p.bot).map(p => p.id); this.d.sel = this.d.sel.filter(x => on.includes(x)); if (this.d.sel.length < g.min) this.d.sel = on; this.d.sel = this.d.sel.slice(0, g.max); } this.push(true); }
   setOpt(k, v) { (this.d.opts[this.d.gameId] ||= {})[k] = v; store.set('opts:' + this.d.gameId, this.d.opts[this.d.gameId]); this.push(true); }

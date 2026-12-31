@@ -1,11 +1,11 @@
-import { Host, Guest, openBoard, newCode, store, MAXP } from './room.js?v=20261231192252';
-import { dragging } from './drag.js?v=20261231192252';
-import { LIST, GAMES, REV, SHOW } from './games/index.js?v=20261231192252';
-import { PACKS, buildCards, packCards } from './data/cards.js?v=20261231192252';
-import { esc, ui, ranking, defaults } from './util.js?v=20261231192252';
-import { padHTML, mountPad, draw } from './pad.js?v=20261231192252';
-import qrcode from '../vendor/qrcode.js?v=20261231192252';
-const VERSION = '20261231192252';
+import { Host, Guest, openBoard, newCode, store, MAXP } from './room.js?v=20261231203405';
+import { dragging } from './drag.js?v=20261231203405';
+import { LIST, GAMES, REV, SHOW } from './games/index.js?v=20261231203405';
+import { PACKS, buildCards, packCards } from './data/cards.js?v=20261231203405';
+import { esc, ui, ranking, defaults } from './util.js?v=20261231203405';
+import { padHTML, mountPad, draw } from './pad.js?v=20261231203405';
+import qrcode from '../vendor/qrcode.js?v=20261231203405';
+const VERSION = '20261231203405';
 // se o navegador abriu uma cópia antiga, busca a nova sozinho (uma vez só por versão)
 async function fresh() {
   try { const { v } = await (await fetch('versao.json?' + Date.now(), { cache: 'no-store' })).json(); if (!/^\w+$/.test(v) || v === VERSION || new URLSearchParams(location.search).get('v') === v) return; if (S?.isHost && S.view && !S.view.v.over) return; location.replace(location.pathname + '?v=' + v + location.hash); } catch {}
@@ -107,7 +107,7 @@ const sheets = {
     const r = S.room, k = ranking(r.hist, r.players), h = S.isHost; return `<h2>🏆 Ranking da noite</h2>${r.hist.length ? `<ol class="rank">${k.map((p, i) => `<li class="${i < 3 && p.pts ? 'pos' + i : ''}"><b class="n">${i + 1}º</b>${avh(p.av)}<span>${esc(p.name)}<small>${p.best ? `${p.wins} vitória${p.wins === 1 ? '' : 's'} em ${p.n} jogo${p.n === 1 ? '' : 's'} · melhor em ${esc(p.best.name)}` : 'ainda não jogou'}</small></span><b>${p.pts}</b></li>`).join('')}</ol>` : '<p>Ainda não há pontos. Terminem um jogo ou lancem o resultado de um jogo de verdade.</p>'}
     <p class="note">Nos jogos daqui: 1º lugar 10, 2º lugar 6, 3º lugar 4, participação 1. Contam partidas com pelo menos duas pessoas.</p>
     ${h ? `<h3>Lançar jogo físico</h3><form data-phys data-k="phys"><label class="fld">Qual jogo?<input name="g" maxlength="36" placeholder="Ex.: Baralho, sinuca, dominó na mesa" required autocomplete="off"></label><div class="phys">${r.players.filter(p => !p.bot).map(p => `<label data-k="ph${p.id}">${avh(p.av)} <span>${esc(p.name)}</span><input name="${p.id}" type="number" step="1" min="-999" max="9999" inputmode="numeric" placeholder="–"></label>`).join('')}</div><p class="note">Deixe em branco quem não jogou.</p><button class="btn pri full">Somar no ranking</button></form><form class="row say" data-paper data-k="paper"><input name="w" maxlength="18" placeholder="Nome de quem está sem celular" autocomplete="off" required><button class="btn">Adicionar</button></form>` : '<p class="note">O anfitrião lança os pontos dos jogos físicos.</p>'}
-    ${r.hist.length ? `<h3>Histórico</h3><ul class="plist hist">${[...r.hist].reverse().map(x => `<li data-k="h${x.id}"><span>${esc(x.name)}${x.real ? ' <em>físico</em>' : ''}<small>${Object.entries(x.pts).sort((a, b) => b[1] - a[1]).map(([p, n]) => `${esc(api.name(p))} ${n}`).join(' · ')}</small></span>${h ? `<button class="btn sm" data-ask="Apagar este resultado do ranking?" data-do="delscore:${x.id}">Apagar</button>` : ''}</li>`).join('')}</ul>` : ''}`;
+    ${r.hist.length ? `<h3>Histórico</h3><ul class="plist hist">${[...r.hist].reverse().map(x => `<li data-k="h${x.id}"><span>${esc(x.name)}${x.real ? ' <em>físico</em>' : ''}<small>${Object.entries(x.pts).sort((a, b) => b[1] - a[1]).map(([p, n]) => `${esc(api.name(p))} ${n}`).join(' · ')}</small></span>${h ? `<button class="btn sm" data-ask="Apagar este resultado do ranking?" data-do="delscore:${x.id}">Apagar</button>` : ''}</li>`).join('')}</ul>${h ? '<div class="row"><button class="btn" data-ask="Zerar os pontos de todo mundo? Não dá para desfazer." data-do="resetscores">🗑️ Zerar todas as pontuações</button></div>' : ''}` : ''}`;
   },
   rules: () => { const g = GAMES[sheet.id]; return `<h2>${g.emoji} ${esc(g.name)}</h2><p>${esc(g.rules)}</p>${S.view || S.isHost ? '' : `<div class="row"><button class="btn pri big" data-do="want:${g.id}">${player(S.me)?.want === g.id ? 'Retirar pedido' : '👍 Quero jogar este'}</button></div>`}`; },
   ask: () => `<h2>${esc(sheet.q)}</h2><div class="row"><button class="btn pri big" data-do="yes">Sim</button><button class="btn big" data-do="close">Não</button></div>`,
@@ -186,7 +186,7 @@ const cmds = {
   multi: (k, a) => { const v = [...cur(k)], i = v.indexOf(a); i < 0 ? v.push(a) : v.splice(i, 1); S.setOpt(k, v); }, pack: (k, p) => { const v = structuredClone(cur(k)), i = v.cats.indexOf(p); i < 0 ? v.cats.push(p) : v.cats.splice(i, 1); S.setOpt(k, v); }, phot: k => S.setOpt(k, { ...cur(k), photos: !cur(k).photos }),
   off: (k, w) => { const v = structuredClone(cur(k)), i = v.off.indexOf(w); if (!v.cats.includes(openPack)) { v.cats.push(openPack); const all = packCards(openPack, v.big).map(c => c.w); v.off = [...new Set([...v.off, ...all])].filter(x => x !== w); } else i < 0 ? v.off.push(w) : v.off.splice(i, 1); S.setOpt(k, v); },
   share: async () => { const d = { title: 'Mesa da Família', text: 'Entra na nossa sala de jogos!', url: link() }; try { if (navigator.share && matchMedia('(pointer:coarse)').matches) return await navigator.share(d); await navigator.clipboard.writeText(d.url); toast('Link copiado!'); } catch (e) { if (e.name !== 'AbortError') toast(d.url); } },
-  delscore: id => S.delScore(id), saveprof: () => { const n = $('#nm2').value.trim(); if (!n) return toast('Escreva um nome'); prof.name = n; store.set('prof', prof); S.profile(prof); sheet = null; }, pdel: i => { pend.splice(i, 1); }, phdel: id => S.delPhoto(id),
+  delscore: id => S.delScore(id), resetscores: () => { if (S.isHost) { S.resetScores(); toast('Pontuação zerada!'); } }, saveprof: () => { const n = $('#nm2').value.trim(); if (!n) return toast('Escreva um nome'); prof.name = n; store.set('prof', prof); S.profile(prof); sheet = null; }, pdel: i => { pend.splice(i, 1); }, phdel: id => S.delPhoto(id),
   padd: () => { if (pend.some(p => !p.name.trim())) return toast('Dê um nome para cada foto: é a resposta do jogo'); pend.forEach(p => S.addPhoto({ id: p.id, name: p.name, data: p.data })); toast(pend.length > 1 ? 'Fotos no álbum!' : 'Foto no álbum!'); pend = []; },
 };
 const cur = k => S.room.opts[S.room.gameId]?.[k] ?? defaults(GAMES[S.room.gameId])[k];
