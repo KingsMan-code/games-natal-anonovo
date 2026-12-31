@@ -1,5 +1,5 @@
-import { Chess } from '../../vendor/chess.js?v=20261231172553';
-import { act, ui, rnd, pick, shuffle, range, zero, top, after, finish, NOT, esc } from '../util.js?v=20261231172553';
+import { Chess } from '../../vendor/chess.js?v=20261231172907';
+import { act, ui, rnd, pick, shuffle, range, zero, top, after, finish, NOT, esc } from '../util.js?v=20261231172907';
 const other = (s, p) => s.order.find(x => x !== p);
 const duel = (ctx, o) => { const order = shuffle(ctx.players); return { order, turn: order[0], ...o }; };
 
@@ -77,7 +77,7 @@ const line = (b, cols, rows, n, i) => { const w = b[i], x = i % cols, y = (i / c
 const velha = {
   id: 'velha', name: 'Jogo da Velha', emoji: '⭕', cat: 'Rapidinhos', min: 2, max: 2, desc: 'Melhor de várias: vence quem fizer 3 rodadas.', rules: 'Faça três em linha. Quem ganhar 3 rodadas primeiro vence a partida.',
   setup: ctx => duel(ctx, { b: Array(9).fill(null), score: zero(ctx.players), n: 0 }),
-  action(s, pid, a, ctx) { if (s.turn !== pid || s.wait) return NOT; if (!(a.i in s.b) || s.b[a.i]) return 'Casa ocupada'; s.b[a.i] = pid; s.w = line(s.b, 3, 3, 3, a.i); s.turn = other(s, pid); if (s.w) { s.score[pid]++; if (s.score[pid] >= 3) return finish(s, [pid]); } if (s.w || s.b.every(Boolean)) { s.wait = ctx.now + 1800; s.msg = s.w ? 'Ponto!' : 'Deu velha!'; if (++s.n >= 15) finish(s, top(s.score), 'Fim das rodadas'); } },
+  action(s, pid, a, ctx) { if (s.turn !== pid || s.wait) return NOT; if (!(a.i in s.b) || s.b[a.i]) return 'Casa ocupada'; s.b[a.i] = pid; s.w = line(s.b, 3, 3, 3, a.i); s.turn = other(s, pid); if (s.w) { s.score[pid]++; if (s.score[pid] >= 3) return finish(s, [pid]); } if (s.w || s.b.every(Boolean)) { s.wait = ctx.now + 3200; s.msg = s.w ? `Ponto de ${ctx.name(pid)}` : 'Deu velha!'; s.ann = { n: s.n + 1, win: s.w ? [pid] : [], tie: 'Deu velha!' }; if (++s.n >= 15) finish(s, top(s.score), 'Fim das rodadas'); } },
   tick(s, ctx) { if (s.wait && ctx.now > s.wait) { s.wait = 0; s.w = null; s.msg = ''; s.b.fill(null); return true; } },
   auto(s, pid) { if (s.turn !== pid || s.wait) return; const f = range(9).filter(i => !s.b[i]); for (const w of [pid, other(s, pid)]) for (const i of f) { const b = [...s.b]; b[i] = w; if (line(b, 3, 3, 3, i)) return { i }; } return { i: s.b[4] ? pick(f) : 4 }; },
   render: (v, api) => `${api.vs(v.order, ['✕', '◯'])}<div class="board b3">${v.b.map((p, i) => `<button class="sq paper ${v.w?.includes(i) ? 'win' : ''}" ${act({ i })} aria-label="casa ${i + 1}">${p ? `<span class="xo x${v.order.indexOf(p)}">${p === v.order[0] ? '✕' : '◯'}</span>` : ''}</button>`).join('')}</div>`,

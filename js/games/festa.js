@@ -1,7 +1,7 @@
-import { act, ui, esc, pick, rnd, shuffle, range, zero, top, after, finish, norm, near, text, NOT } from '../util.js?v=20261231172553';
-import { buildCards, mix, DEF_CARDS } from '../data/cards.js?v=20261231172553';
-import { QUIZ, NUNCA, PROVAVEL, VERDADE, DESAFIO } from '../data/textos.js?v=20261231172553';
-import { form } from './desenho.js?v=20261231172553';
+import { act, ui, esc, pick, rnd, shuffle, range, zero, top, after, finish, norm, near, text, NOT } from '../util.js?v=20261231172907';
+import { buildCards, mix, DEF_CARDS } from '../data/cards.js?v=20261231172907';
+import { QUIZ, NUNCA, PROVAVEL, VERDADE, DESAFIO } from '../data/textos.js?v=20261231172907';
+import { form } from './desenho.js?v=20261231172907';
 const lines = s => String(s || '').split('\n').map(x => text(x, 140)).filter(Boolean);
 const NEXT = '<b>Próxima</b>';
 
@@ -150,10 +150,10 @@ const ppt = {
   drop(s, pid, ctx) { delete s.ch[pid]; s.live = s.live.filter(p => p !== pid); if (s.nx) s.nx = s.nx.filter(p => p !== pid); if (!s.live.length || s.show && !s.nx.length) { s.live = [...s.order]; s.show = null; s.ch = {}; } else if (!s.show && s.live.every(p => p in s.ch)) ppt.res(s, ctx); }, name: 'Pedra, Papel e Tesoura', emoji: '✌️', cat: 'Rapidinhos', min: 2, max: 24, desc: 'Todos ao mesmo tempo, até sobrar um.', rules: 'Todos escolhem juntos. Se saírem só dois tipos, quem perdeu é eliminado; se sair tudo igual ou os três, joga de novo. O último em pé marca ponto. Quem fizer os pontos combinados vence.',
   options: [{ k: 'n', label: 'Pontos para vencer', type: 'select', ch: [[1, '1'], [2, '2'], [3, '3'], [5, '5']], def: 3 }],
   setup: ctx => ({ order: [...ctx.players], score: zero(ctx.players), n: +ctx.opts.n, live: [...ctx.players], ch: {}, show: null }),
-  res(s, ctx) { const k = new Set(Object.values(s.ch)); s.wait = ctx.now + 3000; s.show = { ...s.ch }; if (k.size !== 2) { s.msg = 'Empate! De novo'; s.nx = s.live; } else { const [a, b] = [...k], w = (a - b + 3) % 3 === 1 ? a : b; s.nx = s.live.filter(p => s.ch[p] === w); s.msg = `${G[w]} ${GN[w]} vence!`; } if (s.nx.length === 1) { s.score[s.nx[0]]++; s.msg += ` Ponto de ${ctx.name(s.nx[0])}`; } },
+  res(s, ctx) { const k = new Set(Object.values(s.ch)); s.wait = ctx.now + 3000; s.show = { ...s.ch }; if (k.size !== 2) { s.msg = 'Empate! De novo'; s.nx = s.live; s.ann = { n: (s.ann?.n || 0) + 1, win: [], tie: 'Empate!' }; } else { const [a, b] = [...k], w = (a - b + 3) % 3 === 1 ? a : b; s.nx = s.live.filter(p => s.ch[p] === w); s.msg = `${G[w]} ${GN[w]} vence!`; } if (s.nx.length === 1) { s.score[s.nx[0]]++; s.msg += ` Ponto de ${ctx.name(s.nx[0])}`; s.ann = { n: (s.ann?.n || 0) + 1, win: [s.nx[0]] }; } },
   action(s, pid, a, ctx) { if (!s.live.includes(pid)) return s.order.includes(pid) ? 'Você saiu desta rodada' : 'Você está assistindo'; if (s.show || !(a.i in G)) return; s.ch[pid] = a.i; if (s.live.every(p => p in s.ch)) ppt.res(s, ctx); },
   tick(s, ctx) { if (!s.show || ctx.now < s.wait) return; s.show = null; s.ch = {}; s.msg = ''; s.live = s.nx; if (s.live.length === 1) { if (s.score[s.live[0]] >= s.n) finish(s, s.live); s.live = [...s.order]; } return true; },
-  view: (s, pid) => ({ order: s.order, live: s.live, show: s.show, rdy: Object.keys(s.ch), mine: s.ch[pid] }),
+  view: (s, pid) => ({ order: s.order, live: s.live, show: s.show, ann: s.ann, rdy: Object.keys(s.ch), mine: s.ch[pid] }),
   auto: (s, pid) => !s.show && s.live.includes(pid) && !(pid in s.ch) ? { i: rnd(3) } : null,
   render: (v, api) => `<div class="pickrow">${v.order.map(p => `<div class="gcard ${v.live.includes(p) ? '' : 'dim'}"><span class="pic">${v.show && p in v.show ? G[v.show[p]] : v.live.includes(p) ? v.rdy.includes(p) ? '✅' : '💭' : '💤'}</span><small>${api.av(p)} ${esc(api.name(p))}</small></div>`).join('')}</div>${v.live.includes(api.me) && !v.show ? `<div class="row">${G.map((g, i) => `<button class="btn big hand3 ${v.mine === i ? 'pri' : ''}" ${act({ i })} aria-label="${GN[i]}">${g}<small>${GN[i]}</small></button>`).join('')}</div>` : ''}`,
 };

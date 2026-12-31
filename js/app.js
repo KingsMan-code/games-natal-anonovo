@@ -1,10 +1,10 @@
-import { Host, Guest, openBoard, newCode, store, MAXP } from './room.js?v=20261231172553';
-import { LIST, GAMES } from './games/index.js?v=20261231172553';
-import { PACKS, buildCards } from './data/cards.js?v=20261231172553';
-import { esc, ui, ranking } from './util.js?v=20261231172553';
-import { padHTML, mountPad, draw } from './pad.js?v=20261231172553';
-import qrcode from '../vendor/qrcode.js?v=20261231172553';
-const VERSION = '20261231172553';
+import { Host, Guest, openBoard, newCode, store, MAXP } from './room.js?v=20261231172907';
+import { LIST, GAMES } from './games/index.js?v=20261231172907';
+import { PACKS, buildCards } from './data/cards.js?v=20261231172907';
+import { esc, ui, ranking } from './util.js?v=20261231172907';
+import { padHTML, mountPad, draw } from './pad.js?v=20261231172907';
+import qrcode from '../vendor/qrcode.js?v=20261231172907';
+const VERSION = '20261231172907';
 // se o navegador abriu uma cópia antiga, busca a nova sozinho (uma vez só por versão)
 async function fresh() {
   try { const { v } = await (await fetch('versao.json?' + Date.now(), { cache: 'no-store' })).json(); if (!/^\w+$/.test(v) || v === VERSION || new URLSearchParams(location.search).get('v') === v) return; if (S?.isHost && S.view && !S.view.v.over) return; location.replace(location.pathname + '?v=' + v + location.hash); } catch {}
@@ -93,7 +93,7 @@ const game = () => {
   const my = v.turn === S.me, play = S.room.sel.includes(S.me); let body; try { body = g.render(v, api); } catch (e) { console.error(e); body = '<p class="note">Atualizando…</p>'; }
   const t = v.turn && !v.over ? `<span class="turn ${my ? 'me' : ''}">${my ? 'Sua vez!' : 'Vez de ' + esc(api.name(v.turn))}</span>` : '';
   const sc = v.score && Object.keys(v.score).length > 1 ? `<div class="score">${Object.entries(v.score).sort((a, b) => b[1] - a[1]).map(([p, n]) => `<span class="${p === S.me ? 'me' : ''}">${api.av(p)} ${esc(api.name(p))} <b>${n}</b></span>`).join('')}</div>` : '';
-  const w = v.over?.win || [], over = v.over ? `<section class="over ${w.includes(S.me) ? 'won' : ''}"><div class="avs">${w.map(p => `<span>${api.av(p)}</span>`).join('') || '🤝'}</div><h2>${w.length ? (w.length === 1 ? esc(api.name(w[0])) + ' venceu!' : w.map(p => esc(api.name(p))).join(', ') + ' venceram!') : 'Fim de jogo'}</h2><p>${esc(v.over.msg || '')}</p>${S.isHost ? '<div class="row"><button class="btn pri big" data-do="start">Jogar de novo</button><button class="btn big" data-do="end">Outro jogo</button><button class="btn big" data-do="sheet:rank">🏆 Ranking</button></div>' : '<p class="note">O anfitrião escolhe o próximo.</p>'}</section>` : '';
+  const w = v.over?.win || [], over = v.over ? `<section class="over ${w.includes(S.me) ? 'won' : ''}"><div class="avs">${w.map(p => `<span>${api.av(p)}</span>`).join('') || '🤝'}</div><h2>${w.length && !empate(v) ? (w.length === 1 ? esc(api.name(w[0])) + ' venceu!' : w.map(p => esc(api.name(p))).join(', ') + ' venceram!') : empate(v) ? 'Empate!' : 'Fim de jogo'}</h2><p>${esc(v.over.msg || '')}</p>${S.isHost ? '<div class="row"><button class="btn pri big" data-do="start">Jogar de novo</button><button class="btn big" data-do="end">Outro jogo</button><button class="btn big" data-do="sheet:rank">🏆 Ranking</button></div>' : '<p class="note">O anfitrião escolhe o próximo.</p>'}</section>` : '';
   return `<main class="game g-${g.id}"><div class="ghead"><h1>${g.emoji} ${esc(g.name)}</h1>${t}<span class="clock" data-k="clock" data-keep></span><button class="btn sm" data-do="rules:${g.id}" aria-label="Regras">?</button>${S.isHost && !v.over ? '<button class="btn sm" data-ask="Encerrar esta partida para todos?" data-do="end">Encerrar</button>' : ''}</div>${over}${sc}<p class="msg" aria-live="polite">${esc(v.msg || '')}</p>${play || v.over ? '' : '<p class="note">Você está assistindo a esta partida.</p>'}<div class="play" data-k="play-${gid}">${body}</div><div class="react">${RX.map(e => `<button data-do="rx:${e}">${e}</button>`).join('')}</div></main>`;
 };
 const qr = (u = link()) => { const q = qrcode(0, 'M'); q.addData(u); q.make(); return `<div class="qr">${q.createSvgTag({ scalable: true, margin: 2 })}</div>`; };
@@ -114,7 +114,7 @@ function paint() {
   let h; if (!S) h = home(); else if (!S.room || !S.me) h = `<main class="wait"><p class="bigmsg">🎲<br>${up ? `Procurando a sala…` : 'Conectando…'}</p><p class="note">Se demorar, veja se o anfitrião está com a página aberta.</p><div class="row"><button class="btn" data-do="leave">Voltar</button></div></main>`;
   else h = bar() + (S.view ? game() : lobby());
   h += sheet && (S?.room || sheet.t === 'ask') ? `<div class="veil" data-do="close"></div><aside class="sheet" role="dialog" aria-modal="true" data-k="sh-${sheet.t}"><button class="shx btn sm" data-do="close" aria-label="Fechar">✕</button>${sheets[sheet.t]()}</aside>` : '';
-  html(app, h); mount(); clock(); watch(); party();
+  html(app, h); mount(); clock(); watch(); party(); announce();
 }
 // salas abertas: só escuta enquanto a pessoa está na tela inicial
 async function watch() {
@@ -122,7 +122,23 @@ async function watch() {
   else if (!want && board && board !== 'x') { board.close(); board = null; }
 }
 setInterval(() => { if (board?.ping) { board.ping(); if (!S) change(); } }, 5000);
-let won; const party = () => { const o = S?.view?.v.over, k = o && S.view.gid; if (k && k !== won && !matchMedia('(prefers-reduced-motion:reduce)').matches && o.win.length) for (let i = 0; i < 46; i++) { const d = document.createElement('i'); d.className = 'cf'; d.style.cssText = `left:${Math.random() * 100}%;background:var(--p${i % 6});animation-delay:${Math.random() * .9}s;--r:${Math.random() * 900 - 450}deg`; $('#fx').append(d); setTimeout(() => d.remove(), 4200); } won = k; };
+let won, seenAnn; 
+const nomes = w => w.map(api.name).join(w.length === 2 ? ' e ' : ', ');
+const empate = v => /empat/i.test(v.over.msg || '') || !!v.score && v.over.win.length > 1 && v.over.win.length === v.order?.length;
+// anúncio grande no meio da tela: fim de partida em todos os jogos e fim de rodada onde há rodadas
+const announce = () => {
+  const v = S?.view?.v; if (!v) { seenAnn = null; return; } const k = S.view.gid + (v.over ? ':fim' : ':' + (v.ann?.n || 0)), old = seenAnn; seenAnn = k;
+  if (!old || old === k || !v.over && (!v.ann || old.split(':')[0] !== String(S.view.gid))) return;
+  const w = (v.over || v.ann).win || [], me = w.includes(S.me), plays = v.order?.includes(S.me), tie = v.over ? empate(v) : !w.length, duel = v.order?.length === 2;
+  let em, t, sub = v.over ? v.over.msg || '' : '';
+  if (tie) { em = '🤝'; t = v.over ? 'Empate!' : v.ann.tie; if (!v.over) sub = 'Ninguém pontua'; }
+  else if (!w.length) { em = '🏁'; t = 'Fim de jogo'; }
+  else if (me) { em = v.over ? '🏆' : '⭐'; t = v.over ? w.length > 1 ? 'Vocês ganharam!' : 'Você ganhou!' : 'Ponto seu!'; }
+  else { em = plays && duel ? '😢' : v.over ? '🏆' : '⭐'; t = plays && duel && v.over ? 'Você perdeu' : v.over ? nomes(w) + (w.length > 1 ? ' venceram!' : ' venceu!') : 'Ponto de ' + nomes(w); if (plays && duel && v.over) sub = nomes(w) + ' venceu!'; }
+  if (duel && v.score && !(v.over && !w.length)) sub += (sub ? ' · ' : '') + v.order.map(p => api.name(p) + ' ' + (v.score[p] || 0)).join(' x ');
+  document.querySelectorAll('#fx .ann').forEach(x => x.remove()); const el = document.createElement('section'); el.className = 'ann ' + (tie || !w.length ? 'tie' : me ? 'won' : plays && duel ? 'lost' : ''); el.innerHTML = `<i>${em}</i><h2>${esc(t)}</h2>${sub ? `<p>${esc(sub)}</p>` : ''}`; $('#fx').append(el); setTimeout(() => el.remove(), v.over ? 4200 : 2900);
+};
+const party = () => { const o = S?.view?.v.over, k = o && S.view.gid; if (k && k !== won && !matchMedia('(prefers-reduced-motion:reduce)').matches && o.win.length) for (let i = 0; i < 46; i++) { const d = document.createElement('i'); d.className = 'cf'; d.style.cssText = `left:${Math.random() * 100}%;background:var(--p${i % 6});animation-delay:${Math.random() * .9}s;--r:${Math.random() * 900 - 450}deg`; $('#fx').append(d); setTimeout(() => d.remove(), 4200); } won = k; };
 let rq; const change = () => { clearTimeout(rq); rq = setTimeout(paint, 12); };
 function mount() {
   for (const el of app.querySelectorAll('[data-pad]')) { if (el.redraw) { el.redraw(); continue; } const k = el.dataset.pad; if (S.view.v.inkKey === k) mountPad(el, () => S.ink.st, m => S.sendInk(m)); else { const P = L.pads ||= {}; P[k] ||= []; const ink = { st: P[k] }; mountPad(el, () => P[k], m => { if (m.op === 'undo') P[k].pop(); else if (m.op === 'clear') P[k].length = 0; else { let s = P[k].find(x => x.id === m.id); if (!s) P[k].push(s = { id: m.id, c: m.c, w: m.w, p: [] }); if (m.op === 'end') s.p = m.p; else s.p.splice(m.o, m.p.length, ...m.p); } }); } }
