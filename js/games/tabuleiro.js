@@ -1,5 +1,5 @@
-import { Chess } from '../../vendor/chess.js?v=20261231180204';
-import { act, ui, rnd, pick, shuffle, range, zero, top, after, finish, NOT, esc } from '../util.js?v=20261231180204';
+import { Chess } from '../../vendor/chess.js?v=20261231180556';
+import { act, ui, rnd, pick, shuffle, range, zero, top, after, finish, NOT, esc } from '../util.js?v=20261231180556';
 const other = (s, p) => s.order.find(x => x !== p);
 const duel = (ctx, o) => { const order = shuffle(ctx.players); return { order, turn: order[0], ...o }; };
 
@@ -159,6 +159,7 @@ const PATH = [...seg(6, 1, 0, 1, 5), ...seg(5, 6, -1, 0, 6), [0, 7], ...seg(0, 8
 const HOME = [seg(7, 1, 0, 1, 6), seg(1, 7, 1, 0, 6), seg(7, 13, 0, -1, 6), seg(13, 7, -1, 0, 6)], BASE = [[2, 2], [2, 11], [11, 11], [11, 2]];
 const SAFE = new Set(range(4).flatMap(c => [c * 13, (c * 13 + 8) % 52])), absol = (c, p) => (p + c * 13) % 52;
 const ludoCan = (s, pid) => range(4).filter(k => { const p = s.pc[pid][k]; return p < 0 ? s.die === 6 : p + s.die <= 56; });
+const PEAO = '<svg viewBox="0 0 24 28" aria-hidden="true"><path d="M12 1.500a6 6 0 0 1 3.700 10.700c.5 4.300 2 7.300 4.600 9.800.9.900.7 4.500-.8 4.500h-15c-1.500 0-1.700-3.600-.8-4.500 2.600-2.500 4.100-5.500 4.600-9.800A6 6 0 0 1 12 1.500z"/><ellipse cx="9.800" cy="5.600" rx="1.700" ry="2.200" transform="rotate(25 9.800 5.600)"/></svg>';
 const ludo = {
   id: 'ludo',
   drop(s, pid, ctx, was) { if (was) { s.rolled = false; s.six = 0; } }, name: 'Ludo', emoji: '🎲', cat: 'Tabuleiro', min: 2, max: 4, desc: 'Leve os peões para casa.', rules: 'Todos os peões começam na base. Só com 6 você tira um peão, e joga de novo. Cair em cima do adversário manda ele de volta (menos nas casas com estrela). Precisa do número exato para chegar ao centro.',
@@ -175,7 +176,7 @@ const ludo = {
   auto(s, pid) { if (s.turn !== pid) return; if (!s.rolled) return { t: 'roll' }; const c = ludoCan(s, pid); return { k: c.sort((a, b) => s.pc[pid][b] - s.pc[pid][a])[0] }; },
   render(v, api) {
     const pc = anda(v, api), w = api.L.w, g = Array(225).fill(''), cls = Array(225).fill('off'), at = {}; PATH.forEach(([r, c], i) => cls[r * 15 + c] = SAFE.has(i) ? (i % 13 ? 'safe' : 'safe l' + i / 13) : 'pt'); HOME.forEach((h, k) => h.slice(0, 5).forEach(([r, c]) => cls[r * 15 + c] = 'l' + k)); cls[112] = 'goal';
-    for (const p of v.order) pc[p].forEach((q, k) => { const c = v.col[p]; let r; if (q < 0) r = [BASE[c][0] + (k >> 1), BASE[c][1] + k % 2]; else if (q === 56) r = [7, 7]; else if (q > 50) r = HOME[c][q - 51]; else r = PATH[absol(c, q)]; const i = r[0] * 15 + r[1]; (at[i] ||= []).push(`<button class="pawn l${c} ${w?.p === p && w.k === k ? 'walk' : v.turn === p && v.rolled && p === api.me ? 'can' : ''}" ${p === api.me ? act({ k }) : ''} aria-label="peão ${k + 1}"></button>`); });
+    for (const p of v.order) pc[p].forEach((q, k) => { const c = v.col[p]; let r; if (q < 0) r = [BASE[c][0] + (k >> 1), BASE[c][1] + k % 2]; else if (q === 56) r = [7, 7]; else if (q > 50) r = HOME[c][q - 51]; else r = PATH[absol(c, q)]; const i = r[0] * 15 + r[1]; (at[i] ||= []).push(`<button class="pawn l${c} ${w?.p === p && w.k === k ? 'walk' : v.turn === p && v.rolled && p === api.me ? 'can' : ''}" ${p === api.me ? act({ k }) : ''} aria-label="peão ${k + 1}">${PEAO}</button>`); });
     range(4).forEach(c => range(4).forEach(k => cls[(BASE[c][0] + (k >> 1)) * 15 + BASE[c][1] + k % 2] = 'base l' + c));
     return `${api.legend(v.order, p => `var(--l${v.col[p]})`, mini(v, api))}<div class="board ludo">${g.map((_, i) => `<i class="${cls[i]} ${at[i]?.length > 1 ? 'many' : ''}">${(at[i] || []).join('')}</i>`).join('')}</div>${rolou(v, api)}<div class="row">${v.turn === api.me ? v.rolled ? '<b>Toque no peão que vai andar</b>' : `<button class="btn pri big" ${act({ t: 'roll' })}>Rolar o dado</button>` : ''}</div>`;
   },
