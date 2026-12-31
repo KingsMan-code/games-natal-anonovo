@@ -1,7 +1,7 @@
-import { act, ui, esc, pick, rnd, shuffle, range, zero, top, after, finish, norm, near, text, NOT } from '../util.js?v=20261231181451';
-import { buildCards, mix, DEF_CARDS } from '../data/cards.js?v=20261231181451';
-import { QUIZ, NUNCA, PROVAVEL, VERDADE, DESAFIO } from '../data/textos.js?v=20261231181451';
-import { form } from './desenho.js?v=20261231181451';
+import { act, ui, esc, pick, rnd, shuffle, range, zero, top, after, finish, norm, near, text, NOT } from '../util.js?v=20261231181639';
+import { buildCards, mix, DEF_CARDS } from '../data/cards.js?v=20261231181639';
+import { QUIZ, NUNCA, PROVAVEL, VERDADE, DESAFIO } from '../data/textos.js?v=20261231181639';
+import { form } from './desenho.js?v=20261231181639';
 const lines = s => String(s || '').split('\n').map(x => text(x, 140)).filter(Boolean);
 const NEXT = '<b>Próxima</b>';
 

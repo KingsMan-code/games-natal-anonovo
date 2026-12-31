@@ -1,4 +1,4 @@
-import { shuffle, norm } from '../util.js?v=20261231181451';
+import { shuffle, norm } from '../util.js?v=20261231181639';
 const P = (name, icon, str) => ({ name, icon, cards: str.split('|').map(x => { const t = x.trim(), i = t.indexOf(' '); return { e: t.slice(0, i), w: t.slice(i + 1) }; }) });
 // Cada carta: figura + palavra. Para acrescentar, basta emendar "|🙂 Palavra".
 export const PACKS = {
