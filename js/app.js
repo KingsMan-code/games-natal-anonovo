@@ -1,10 +1,11 @@
-import { Host, Guest, openBoard, newCode, store, MAXP } from './room.js?v=20261231184236';
-import { LIST, GAMES } from './games/index.js?v=20261231184236';
-import { PACKS, buildCards } from './data/cards.js?v=20261231184236';
-import { esc, ui, ranking } from './util.js?v=20261231184236';
-import { padHTML, mountPad, draw } from './pad.js?v=20261231184236';
-import qrcode from '../vendor/qrcode.js?v=20261231184236';
-const VERSION = '20261231184236';
+import { Host, Guest, openBoard, newCode, store, MAXP } from './room.js?v=20261231184812';
+import { dragging } from './drag.js?v=20261231184812';
+import { LIST, GAMES } from './games/index.js?v=20261231184812';
+import { PACKS, buildCards } from './data/cards.js?v=20261231184812';
+import { esc, ui, ranking } from './util.js?v=20261231184812';
+import { padHTML, mountPad, draw } from './pad.js?v=20261231184812';
+import qrcode from '../vendor/qrcode.js?v=20261231184812';
+const VERSION = '20261231184812';
 // se o navegador abriu uma cópia antiga, busca a nova sozinho (uma vez só por versão)
 async function fresh() {
   try { const { v } = await (await fetch('versao.json?' + Date.now(), { cache: 'no-store' })).json(); if (!/^\w+$/.test(v) || v === VERSION || new URLSearchParams(location.search).get('v') === v) return; if (S?.isHost && S.view && !S.view.v.over) return; location.replace(location.pathname + '?v=' + v + location.hash); } catch {}
@@ -189,6 +190,8 @@ const cmds = {
   padd: () => { if (pend.some(p => !p.name.trim())) return toast('Dê um nome para cada foto: é a resposta do jogo'); pend.forEach(p => S.addPhoto({ id: p.id, name: p.name, data: p.data })); toast(pend.length > 1 ? 'Fotos no álbum!' : 'Foto no álbum!'); pend = []; },
 };
 const cur = k => S.room.opts[S.room.gameId][k];
+const exec = d => { if (d.act) S?.act(JSON.parse(d.act)); else if (d.ui && S?.view) GAMES[S.room.gameId].ui(JSON.parse(d.ui), api, S.view.v); paint(); };
+dragging(app, exec);
 app.addEventListener('click', e => {
   const b = e.target.closest('[data-do],[data-act],[data-ui],[data-av]'); if (!b || b.disabled) return; const d = b.dataset;
   const run = () => { if (d.av) { prof.av = d.av; const n = $('#nm'); if (n) prof.name = n.value.trim(); } else if (d.act) S.act(JSON.parse(d.act)); else if (d.ui) { GAMES[S.room.gameId].ui(JSON.parse(d.ui), api, S.view.v); } else { const [c, ...a] = d.do.split(':'); cmds[c](...a); } paint(); };

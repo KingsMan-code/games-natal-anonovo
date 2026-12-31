@@ -1,5 +1,5 @@
-import { act, ui, rnd, pick, shuffle, range, zero, top, after, finish, NOT, esc } from '../util.js?v=20261231184236';
-import { buildCards, mix, DEF_CARDS } from '../data/cards.js?v=20261231184236';
+import { act, ui, rnd, pick, shuffle, range, zero, top, after, finish, NOT, esc } from '../util.js?v=20261231184812';
+import { buildCards, mix, DEF_CARDS } from '../data/cards.js?v=20261231184812';
 
 // ── Um! (estilo UNO) ── carta: cor + valor. s=pular r=inverter d=+2 w=coringa f=+4
 const COL = { r: 'Vermelho', y: 'Amarelo', g: 'Verde', b: 'Azul' }, SY = { s: '⊘', r: '⇄', d: '+2', w: '★', f: '+4' };
@@ -7,9 +7,11 @@ const unoDeck = () => { const d = []; for (const c of 'rygb') { d.push(c + 0); f
 const unoOk = (s, c) => s.pend ? s.stack && (c[1] === 'f' || c[1] === 'd' && s.top[1] === 'd') : c[0] === 'k' || c[0] === s.col || c[1] === s.top[1];
 const unoDraw = (s, pid, n) => { for (; n > 0; n--) { if (!s.deck.length) { s.deck = shuffle(s.pile); s.pile = []; } if (!s.deck.length) return; s.hand[pid].push(s.deck.pop()); } };
 const unoCard = (c, at = '', cls = '') => `<button class="uc u${c[0]} ${cls}" ${at} aria-label="${c[0] === 'k' ? '' : COL[c[0]] + ' '}${{ s: 'pular', r: 'inverter', d: 'mais dois', w: 'coringa', f: 'mais quatro' }[c[1]] || c[1]}"><i>${SY[c[1]] || c[1]}</i><b>${SY[c[1]] || c[1]}</b></button>`;
+// cada carta do monte cai torta de um jeito próprio, sempre igual na tela de todos; a de cima fica quase reta para ler
+const torta = (n, topo) => { const r = k => { const x = Math.sin(n * 12.9898 + k * 78.233) * 43758.5453; return (x - Math.floor(x)) * 2 - 1; }; return `rotate:${(r(1) * (topo ? 7 : 34)).toFixed(1)}deg;translate:${(r(2) * (topo ? 4 : 27)).toFixed(1)}px ${(r(3) * (topo ? 3 : 17)).toFixed(1)}px`; };
 const um = {
   id: 'um',
-  drop(s, pid) { s.pile.push(...s.hand[pid]); delete s.hand[pid]; if (s.vuln === pid) s.vuln = null; s.drew = false; }, name: 'Um! (estilo UNO)', emoji: '🃏', cat: 'Cartas', min: 2, max: 10, desc: 'Combine cor ou número e grite UM!', rules: 'Jogue uma carta da mesma cor ou do mesmo número/símbolo. ⊘ pula, ⇄ inverte, +2 e +4 fazem comprar, ★ troca a cor. Antes de ficar com uma carta, aperte UM! Se esquecer, alguém pode te pegar e você compra 2.',
+  drop(s, pid) { s.pile.unshift(...s.hand[pid]); delete s.hand[pid]; if (s.vuln === pid) s.vuln = null; s.drew = false; }, name: 'Um! (estilo UNO)', emoji: '🃏', cat: 'Cartas', min: 2, max: 10, desc: 'Combine cor ou número e grite UM!', rules: 'Jogue uma carta da mesma cor ou do mesmo número/símbolo. ⊘ pula, ⇄ inverte, +2 e +4 fazem comprar, ★ troca a cor. Antes de ficar com uma carta, aperte UM! Se esquecer, alguém pode te pegar e você compra 2.',
   options: [{ k: 'stack', label: 'Acumular +2 e +4', type: 'check', def: true }, { k: 'n', label: 'Cartas na mão', type: 'select', ch: [[5, '5'], [7, '7']], def: 7 }],
   setup(ctx) { const order = shuffle(ctx.players), s = { order, turn: order[0], deck: unoDeck(), pile: [], hand: {}, dir: 1, pend: 0, stack: !!ctx.opts.stack, said: {}, vuln: null, drew: false }; for (const p of order) { s.hand[p] = []; unoDraw(s, p, +ctx.opts.n); } let i = s.deck.findIndex(c => c[1] >= '0' && c[1] <= '9'); s.top = s.deck.splice(i, 1)[0]; s.col = s.top[0]; return s; },
   action(s, pid, a, ctx) {
@@ -20,22 +22,22 @@ const um = {
     if (a.t === 'draw') { if (s.drew) return 'Você já comprou'; s.vuln = null; if (s.pend) { unoDraw(s, pid, s.pend); s.msg = `${ctx.name(pid)} comprou ${s.pend}`; s.pend = 0; return go(1); } unoDraw(s, pid, 1); s.drew = true; if (!unoOk(s, h.at(-1))) { s.msg = `${ctx.name(pid)} comprou e passou`; go(1); } return; }
     if (a.t === 'pass') { if (!s.drew) return 'Compre antes de passar'; return go(1); }
     const i = h.indexOf(a.c); if (i < 0) return 'Você não tem essa carta'; if (!unoOk(s, a.c)) return s.pend ? 'Precisa comprar ou acumular' : 'Essa carta não combina'; if (a.c[0] === 'k' && !COL[a.col]) return 'Escolha a cor';
-    s.vuln = null; h.splice(i, 1); s.pile.push(s.top); s.top = a.c; s.col = a.c[0] === 'k' ? a.col : a.c[0]; s.msg = a.c[0] === 'k' ? `Cor agora: ${COL[s.col]}` : '';
+    s.vuln = null; h.splice(i, 1); s.pile.push(s.top); s.pn = (s.pn || 0) + 1; s.top = a.c; s.col = a.c[0] === 'k' ? a.col : a.c[0]; s.msg = a.c[0] === 'k' ? `Cor agora: ${COL[s.col]}` : '';
     if (!h.length) { s.score = null; return finish(s, [pid], 'Ficou sem cartas!'); }
     if (h.length === 1 && !s.said[pid]) s.vuln = pid; if (h.length !== 1) s.said[pid] = false;
     const v = a.c[1]; if (v === 'r') s.dir *= -1; if (v === 'd') s.pend += 2; if (v === 'f') s.pend += 4;
     const nx = after(s, pid, s.dir); if (s.pend && !s.stack) { unoDraw(s, nx, s.pend); s.msg = `${ctx.name(nx)} comprou ${s.pend} e perdeu a vez`; s.pend = 0; return go(2); }
     go(v === 's' || v === 'r' && s.order.length === 2 ? 2 : 1);
   },
-  view: (s, pid) => ({ order: s.order, dir: s.dir, top: s.top, col: s.col, pend: s.pend, drew: s.drew, vuln: s.vuln, cnt: Object.fromEntries(s.order.map(p => [p, s.hand[p].length])), hand: s.hand[pid] || [], ok: s.turn === pid ? (s.hand[pid] || []).map(c => !!unoOk(s, c)) : [] }),
+  view: (s, pid) => ({ order: s.order, dir: s.dir, top: s.top, pile: s.pile.slice(-7), pn: s.pn || 0, col: s.col, pend: s.pend, drew: s.drew, vuln: s.vuln, cnt: Object.fromEntries(s.order.map(p => [p, s.hand[p].length])), hand: s.hand[pid] || [], ok: s.turn === pid ? (s.hand[pid] || []).map(c => !!unoOk(s, c)) : [] }),
   auto(s, pid) { const h = s.hand[pid]; if (!h || s.turn !== pid) return s.vuln && s.vuln !== pid && Math.random() < .3 ? { t: 'catch' } : null; const ok = h.filter(c => unoOk(s, c)); if (h.length === 2 && ok.length && !s.said[pid] && Math.random() < .8) return { t: 'uno' }; if (!ok.length) return { t: s.drew ? 'pass' : 'draw' }; const c = ok.find(c => c[0] !== 'k') || ok[0], n = {}; h.forEach(x => x[0] !== 'k' && (n[x[0]] = (n[x[0]] || 0) + 1)); return { t: 'play', c, col: Object.keys(n).sort((a, b) => n[b] - n[a])[0] || 'r' }; },
   render(v, api) {
     const my = v.turn === api.me, L = api.L; if (!my) L.c = null; const o = v.hand.map((c, i) => [c, v.ok[i]]).sort((a, b) => a[0] < b[0] ? -1 : 1);
     return `<div class="seats">${v.order.map(p => `<span class="seat ${v.turn === p ? 'on' : ''}">${api.av(p)} ${esc(api.name(p))} <b>${v.cnt[p]}</b></span>`).join(v.dir > 0 ? '<i>→</i>' : '<i>←</i>')}</div>
-    <div class="table"><button class="uc back" ${act({ t: 'draw' })} ${my && !v.drew ? '' : 'disabled'} aria-label="Comprar carta"><b>${v.pend ? '+' + v.pend : 'Comprar'}</b></button>${unoCard(v.top, 'disabled', 'topc')}<span class="colnow u${v.col}">${COL[v.col]}</span></div>
+    <div class="table felt" data-drop="mesa"><button class="uc back ${my && !v.drew ? 'can' : ''}" data-drag="mao" ${act({ t: 'draw' })} ${my && !v.drew ? '' : 'disabled'} aria-label="Comprar ${v.pend || 'uma'} carta${v.pend > 1 ? 's' : ''}"><span class="oval">UM!</span><em>${v.pend ? 'Comprar ' + v.pend : 'Comprar'}</em></button><div class="monte">${(v.pile || []).map((c, i, a) => unoCard(c, `disabled tabindex="-1" aria-hidden="true" data-k="m${v.pn - a.length + i}" style="${torta(v.pn - a.length + i)}"`)).join('')}${unoCard(v.top, `disabled data-k="m${v.pn}" style="${torta(v.pn, 1)}"`, 'topc')}</div><span class="colnow u${v.col}">${COL[v.col]}</span></div>
     ${v.vuln && v.vuln !== api.me && v.hand.length ? `<button class="btn red big" ${act({ t: 'catch' })}>Pegar ${esc(api.name(v.vuln))} sem dizer UM!</button>` : ''}
     ${L.c ? `<div class="row">Escolha a cor: ${Object.keys(COL).map(c => `<button class="btn colpick u${c}" ${ui({ col: c })}>${COL[c]}</button>`).join('')}</div>` : ''}
-    ${v.hand.length ? `<div class="hand">${o.map(([c, k]) => unoCard(c, c[0] === 'k' ? ui({ c }) : act({ t: 'play', c }), my ? k ? 'ok' : 'no' : '')).join('')}</div><div class="row">${v.hand.length <= 2 ? `<button class="btn red big" ${act({ t: 'uno' })}>UM!</button>` : ''}${my && v.drew ? `<button class="btn" ${act({ t: 'pass' })}>Passar</button>` : ''}</div>` : ''}`;
+    ${v.hand.length ? `<div class="hand mao" data-drop="mao"><small>${my ? 'Toque na carta ou arraste até o monte' : 'Sua mão'}</small>${o.map(([c, k]) => unoCard(c, (my ? 'data-drag="mesa" ' : '') + (c[0] === 'k' ? ui({ c }) : act({ t: 'play', c })), my ? k ? 'ok' : 'no' : '')).join('')}</div><div class="row">${v.hand.length <= 2 ? `<button class="btn red big" ${act({ t: 'uno' })}>UM!</button>` : ''}${my && v.drew ? `<button class="btn" ${act({ t: 'pass' })}>Passar</button>` : ''}</div>` : ''}`;
   },
   ui(m, api) { if (m.c) api.L.c = m.c; else { api.act({ t: 'play', c: api.L.c, col: m.col }); api.L.c = null; } },
 };
