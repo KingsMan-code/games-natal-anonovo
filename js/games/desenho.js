@@ -27,14 +27,14 @@ const imagem = {
   guessers: s => s.order.filter(p => p !== s.drawer && (!s.team || s.team[p] === s.team[s.drawer])),
   begin(s, i, ctx) { s.card = s.ch[i] || s.ch[0]; s.ph = 'play'; s.t0 = ctx.now; s.deadline = ctx.now + ctx.opts.time * 1000; s.inkKey = s.mode === 'draw' ? 'ia' + s.n + '-' + ctx.now : ''; },
   end(s, ctx) { s.ph = 'show'; s.deadline = ctx.now + 7000; },
-  hit(s, pid, ctx) { const f = Math.max(0, (s.deadline - ctx.now) / (ctx.opts.time * 1000)), p = 40 + Math.round(f * 60); s.got.push(pid); s.score[pid] += p; s.score[s.drawer] += s.got.length === 1 ? 50 : 15; s.feed.push({ p: pid, ok: 1 }); if (s.team || s.mode === 'mime' || s.got.length >= imagem.guessers(s).length) imagem.end(s, ctx); },
+  hit(s, pid, ctx) { const f = Math.max(0, (s.deadline - ctx.now) / (ctx.opts.time * 1000)), p = 40 + Math.round(f * 60); s.got.push(pid); s.score[pid] += p; s.score[s.drawer] += s.got.length === 1 ? 50 : 15; s.feed.push({ k: s.fk = (s.fk || 0) + 1, p: pid, ok: 1 }); if (s.team || s.mode === 'mime' || s.got.length >= imagem.guessers(s).length) imagem.end(s, ctx); },
   inkOwner: s => s.ph === 'play' && s.mode === 'draw' ? s.drawer : null,
   action(s, pid, a, ctx) {
     const dr = pid === s.drawer;
     if (a.t === 'skip' && (dr || pid === ctx.host)) { if (s.ph === 'show') imagem.next(s, ctx); else if (s.ph === 'pick') imagem.next(s, ctx); else imagem.end(s, ctx); return; }
     if (a.t === 'pick') return dr && s.ph === 'pick' ? imagem.begin(s, a.i, ctx) : NOT;
     if (a.t === 'hit') return dr && s.ph === 'play' && s.mode === 'mime' && imagem.guessers(s).includes(a.p) ? imagem.hit(s, a.p, ctx) : NOT;
-    if (a.t === 'g') { if (s.ph !== 'play') return 'Rodada encerrada'; if (dr) return 'Você não pode responder'; if (!imagem.guessers(s).includes(pid)) return 'Agora é a vez do outro time'; if (s.got.includes(pid)) return 'Você já acertou!'; const w = text(a.w, 40); if (!w) return; if (norm(w) === norm(s.card.w)) return imagem.hit(s, pid, ctx); s.feed.push({ p: pid, w, near: near(w, s.card.w) }); if (s.feed.length > 40) s.feed.shift(); }
+    if (a.t === 'g') { if (s.ph !== 'play') return 'Rodada encerrada'; if (dr) return 'Você não pode responder'; if (!imagem.guessers(s).includes(pid)) return 'Agora é a vez do outro time'; if (s.got.includes(pid)) return 'Você já acertou!'; const w = text(a.w, 40); if (!w) return; if (norm(w) === norm(s.card.w)) return imagem.hit(s, pid, ctx); s.feed.push({ k: s.fk = (s.fk || 0) + 1, p: pid, w, near: near(w, s.card.w) }); if (s.feed.length > 40) s.feed.shift(); }
   },
   tick(s, ctx) {
     if (ctx.now > s.deadline) { if (s.ph === 'pick') imagem.begin(s, 0, ctx); else if (s.ph === 'play') imagem.end(s, ctx); else imagem.next(s, ctx); return true; }
@@ -47,8 +47,10 @@ const imagem = {
     if (v.ph === 'pick') b = dr ? `<h2 class="cent">Escolha a sua carta para ${v.mode === 'mime' ? 'fazer a mímica' : 'desenhar'}</h2><div class="pickrow">${v.ch.map((c, i) => `<button class="gcard" ${act({ t: 'pick', i })}>${api.pic(c)}<b>${esc(c.w)}</b></button>`).join('')}</div><div class="row">${skip('Passar a vez')}</div>` : `<p class="bigmsg">${api.av(v.drawer)}<br>${nm} está escolhendo a carta…</p><div class="row">${skip('Pular')}</div>`;
     if (v.ph === 'play') {
       const feed = `<div class="feed">${v.feed.slice(-14).map(f => `<p class="${f.ok ? 'ok' : ''}"><b>${esc(api.name(f.p))}</b> ${f.ok ? 'acertou! 🎉' : esc(f.w)}${f.near ? ' <em>quase!</em>' : ''}</p>`).join('')}</div>`;
+      // quem desenha vê os palpites passando no canto do quadro. São 4 vagas fixas: um palpite novo troca só a vaga dele e não reinicia o tempo dos outros
+      const pops = dr ? `<div class="pops" aria-hidden="true">${range(4).map(i => { const f = v.feed.slice(-4).find(f => f.k % 4 === i); return f ? `<p data-k="pop${f.k}" style="order:-${f.k}" class="${f.ok ? 'ok' : ''}"><b>${esc(api.name(f.p))}</b> ${f.ok ? 'acertou! 🎉' : esc(f.w)}</p>` : '<p></p>'; }).join('')}</div>` : '';
       const head = dr ? `<div class="secret">${api.pic(v.card)}<div><small>${v.mode === 'mime' ? 'Faça a mímica de' : 'Desenhe'}</small><b>${esc(v.card.w)}</b></div></div>` : v.mode === 'draw' ? `<p class="mask" aria-label="${v.mask.length} caracteres">${[...v.mask].map(c => c === ' ' ? '<i class="sp"></i>' : `<i>${c === '_' ? '' : esc(c)}</i>`).join('')}</p><p class="note">${v.cat}</p>` : '';
-      if (v.mode === 'draw') b = `${head}<div class="draw"><div class="padbox">${api.pad(v.inkKey, dr)}</div><div>${feed}${v.can ? form({ t: 'g' }, 'Seu palpite', 'Enviar') : dr ? '' : `<p class="note">${v.got.includes(api.me) ? 'Você acertou! 🎉' : 'Agora é o outro time que adivinha'}</p>`}</div></div>`;
+      if (v.mode === 'draw') b = `${head}<div class="draw"><div class="padbox">${api.pad(v.inkKey, dr)}${pops}</div><div>${feed}${v.can ? form({ t: 'g' }, 'Seu palpite', 'Enviar') : dr ? '' : `<p class="note">${v.got.includes(api.me) ? 'Você acertou! 🎉' : 'Agora é o outro time que adivinha'}</p>`}</div></div>`;
       else b = dr ? `${head}<p class="note">Sem falar! Quando alguém acertar, toque no nome:</p><div class="row">${v.order.filter(p => p !== v.drawer && (!v.team || v.team[p] === v.team[v.drawer])).map(p => `<button class="btn pri" ${act({ t: 'hit', p })}>${api.av(p)} ${esc(api.name(p))}</button>`).join('')}</div>` : `<p class="bigmsg">🎭<br>${nm} está fazendo mímica.<br><small>${v.can ? 'Grite o seu palpite!' : 'Agora é o outro time que adivinha.'}</small></p>`;
       b += `<div class="row">${skip('Encerrar rodada')}</div>`;
     }
